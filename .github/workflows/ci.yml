@@ -65,6 +65,19 @@ jobs:
             echo "::warning::未配置 KEYSTORE_FILE，将使用 debug 签名构建；该 APK 不能用于正式分发。"
           fi
 
+      - name: 检查 Android 签名配置
+        shell: bash
+        env:
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_FILE:-}" ]; then
+            echo "keystore size: $(wc -c < android/release.keystore)"
+            sha256sum android/release.keystore
+            keytool -list -keystore android/release.keystore -storepass "$KEYSTORE_PASSWORD" >/dev/null \
+              && echo "keystore password: OK" || echo "keystore password: FAILED"
+          fi
+
       - name: 构建 Android APK
         run: flutter build apk --release
 
