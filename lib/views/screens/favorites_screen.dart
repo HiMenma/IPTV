@@ -6,13 +6,16 @@ import '../widgets/channel_item.dart';
 import 'player_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
-  const FavoritesScreen({super.key});
+  final VoidCallback onBrowsePlaylists;
+
+  const FavoritesScreen({super.key, required this.onBrowsePlaylists});
 
   @override
   State<FavoritesScreen> createState() => _FavoritesScreenState();
 }
 
-class _FavoritesScreenState extends State<FavoritesScreen> with AutomaticKeepAliveClientMixin {
+class _FavoritesScreenState extends State<FavoritesScreen>
+    with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -45,7 +48,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutomaticKeepAli
     return Scaffold(
       appBar: AppBar(
         title: const Text('Favorites'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -65,15 +67,21 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutomaticKeepAli
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+                  Icon(
+                    Icons.error_outline,
+                    size: 48,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     viewModel.error!,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: () => viewModel.loadFavorites(),
                     child: const Text('Retry'),
                   ),
@@ -87,23 +95,29 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutomaticKeepAli
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.favorite_border, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  Icon(
+                    Icons.favorite_border,
+                    size: 64,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'No favorites yet',
-                    style: TextStyle(fontSize: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Mark channels as favorites to see them here',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: () => context.read<ChannelViewModel>().loadFavorites(),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
+                  FilledButton.icon(
+                    onPressed: widget.onBrowsePlaylists,
+                    icon: const Icon(Icons.tv),
+                    label: const Text('Browse playlists'),
                   ),
                 ],
               ),
@@ -137,19 +151,17 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutomaticKeepAli
   void _playChannel(BuildContext context, Channel channel) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => PlayerScreen(channel: channel),
-      ),
+      MaterialPageRoute(builder: (context) => PlayerScreen(channel: channel)),
     );
   }
 
   Future<void> _removeFavorite(BuildContext context, Channel channel) async {
     try {
       final viewModel = context.read<ChannelViewModel>();
-      
+
       // Remove from favorites without reloading everything
       await viewModel.toggleFavorite(channel.id);
-      
+
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Removed "${channel.name}" from favorites')),
@@ -167,5 +179,3 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutomaticKeepAli
     }
   }
 }
-
-

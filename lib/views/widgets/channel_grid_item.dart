@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../models/channel.dart';
+import '../../theme/app_theme.dart';
 
 class ChannelGridItem extends StatelessWidget {
   final Channel channel;
@@ -23,15 +24,19 @@ class ChannelGridItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Card(
-      elevation: isSelected ? 8 : 1,
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: isSelected 
-          ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
-          : BorderSide.none,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: isSelected
+            ? BorderSide(color: scheme.primary, width: 2)
+            : BorderSide(color: scheme.outlineVariant),
       ),
-      clipBehavior: BorderAlphaAnalysis.none == null ? Clip.antiAlias : Clip.antiAlias, // Workaround
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -40,14 +45,11 @@ class ChannelGridItem extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: _buildLogo(context),
-                ),
+                Expanded(flex: 3, child: _buildLogo(context)),
                 Expanded(
                   flex: 2,
                   child: Padding(
-                    padding: const EdgeInsets.all(8.0),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -57,7 +59,9 @@ class ChannelGridItem extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         if (channel.category != null)
                           Text(
@@ -65,9 +69,8 @@ class ChannelGridItem extends StatelessWidget {
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                       ],
@@ -76,27 +79,41 @@ class ChannelGridItem extends StatelessWidget {
                 ),
               ],
             ),
-            // Favorite Button
+            // Favorite button: opaque chip keeps the heart readable over any logo.
             Positioned(
               top: 4,
               right: 4,
-              child: IconButton(
-                icon: Icon(
-                  isFavorite ? Icons.favorite : Icons.favorite_border,
-                  size: 20,
-                  color: isFavorite ? Colors.red : Colors.white70,
+              child: Material(
+                color: scheme.surfaceContainerHighest,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  icon: Icon(
+                    isFavorite ? Icons.favorite : Icons.favorite_border,
+                    size: 20,
+                    color: isFavorite
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                  onPressed: onFavoriteToggle,
+                  tooltip: isFavorite
+                      ? 'Remove from favorites'
+                      : 'Add to favorites',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 36,
+                  ),
                 ),
-                onPressed: onFavoriteToggle,
               ),
             ),
             // Selection Overlay
             if (isSelected)
               Container(
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                child: const Center(
+                color: scheme.primary.withValues(alpha: 0.2),
+                child: Center(
                   child: CircleAvatar(
-                    backgroundColor: Colors.white,
-                    child: Icon(Icons.check, color: Colors.blue),
+                    backgroundColor: scheme.primary,
+                    child: Icon(Icons.check, color: scheme.onPrimary),
                   ),
                 ),
               ),
@@ -109,13 +126,13 @@ class ChannelGridItem extends StatelessWidget {
   Widget _buildLogo(BuildContext context) {
     if (channel.logoUrl == null || channel.logoUrl!.isEmpty) {
       return Container(
-        color: Theme.of(context).colorScheme.surfaceVariant,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: const Icon(Icons.tv, size: 40),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: CachedNetworkImage(
         imageUrl: channel.logoUrl!,
         fit: BoxFit.contain,
@@ -125,14 +142,10 @@ class ChannelGridItem extends StatelessWidget {
           child: Container(color: Colors.white),
         ),
         errorWidget: (context, url, error) => Container(
-          color: Theme.of(context).colorScheme.surfaceVariant,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           child: const Icon(Icons.broken_image_outlined),
         ),
       ),
     );
   }
-}
-
-class BorderAlphaAnalysis {
-  static const none = null;
 }

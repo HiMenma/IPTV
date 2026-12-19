@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../models/configuration.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/app_logger.dart';
 import '../../viewmodels/configuration_viewmodel.dart';
 
 class ConfigurationScreen extends StatefulWidget {
@@ -20,7 +22,7 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
   final _urlController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  
+
   ConfigType _selectedType = ConfigType.m3uNetwork;
   String? _localFilePath;
   bool _isLoading = false;
@@ -31,13 +33,14 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
     if (widget.configuration != null) {
       _nameController.text = widget.configuration!.name;
       _selectedType = widget.configuration!.type;
-      
+
       final creds = widget.configuration!.credentials;
       if (_selectedType == ConfigType.xtream) {
         _urlController.text = creds['serverUrl'] ?? '';
         _usernameController.text = creds['username'] ?? '';
         _passwordController.text = creds['password'] ?? '';
-      } else if (_selectedType == ConfigType.m3uNetwork || _selectedType == ConfigType.directLink) {
+      } else if (_selectedType == ConfigType.m3uNetwork ||
+          _selectedType == ConfigType.directLink) {
         _urlController.text = creds['url'] ?? '';
       } else if (_selectedType == ConfigType.m3uLocal) {
         _localFilePath = creds['filePath'];
@@ -72,111 +75,216 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.configuration == null ? 'Add Configuration' : 'Edit Configuration'),
+        title: Text(
+          widget.configuration == null
+              ? 'Add Configuration'
+              : 'Edit Configuration',
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Source Type', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SegmentedButton<ConfigType>(
-                  segments: const [
-                    ButtonSegment(value: ConfigType.m3uNetwork, label: Text('URL'), icon: Icon(Icons.link)),
-                    ButtonSegment(value: ConfigType.m3uLocal, label: Text('File'), icon: Icon(Icons.file_open)),
-                    ButtonSegment(value: ConfigType.xtream, label: Text('Xtream'), icon: Icon(Icons.dns)),
-                    ButtonSegment(value: ConfigType.directLink, label: Text('Direct'), icon: Icon(Icons.play_circle)),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Source type', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  _buildSourceTypeSelector(),
+                  const SizedBox(height: AppSpacing.xl),
+                  TextFormField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Friendly name',
+                      prefixIcon: Icon(Icons.label),
+                    ),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Required' : null,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
+                  if (_selectedType == ConfigType.m3uLocal) ...[
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      title: Text(
+                        _localFilePath == null
+                            ? 'No file selected'
+                            : 'Selected: ${_localFilePath!.split('/').last}',
+                      ),
+                      subtitle: Text(
+                        _localFilePath ?? 'Pick a .m3u or .m3u8 file',
+                      ),
+                      leading: const Icon(Icons.insert_drive_file),
+                      trailing: FilledButton(
+                        onPressed: _pickM3UFile,
+                        child: const Text('Pick file'),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                    ),
+                  ] else if (_selectedType == ConfigType.xtream) ...[
+                    TextFormField(
+                      controller: _urlController,
+                      decoration: const InputDecoration(
+                        labelText: 'Server URL',
+                        prefixIcon: Icon(Icons.computer),
+                      ),
+                      validator: (value) =>
+                          value == null || value.isEmpty ? 'Required' : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _usernameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        prefixIcon: Icon(Icons.person),
+                      ),
+                      validator: (value) =>
+                          value == null || value.isEmpty ? 'Required' : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _passwordController,
+                      decoration: const InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: Icon(Icons.lock),
+                      ),
+                      obscureText: true,
+                      validator: (value) =>
+                          value == null || value.isEmpty ? 'Required' : null,
+                    ),
+                  ] else ...[
+                    TextFormField(
+                      controller: _urlController,
+                      decoration: InputDecoration(
+                        labelText: _selectedType == ConfigType.directLink
+                            ? 'Stream URL'
+                            : 'M3U playlist URL',
+                        prefixIcon: const Icon(Icons.link),
+                      ),
+                      validator: (value) =>
+                          value == null || value.isEmpty ? 'Required' : null,
+                    ),
                   ],
-                  selected: {_selectedType},
-                  onSelectionChanged: (Set<ConfigType> newSelection) {
-                    setState(() => _selectedType = newSelection.first);
-                  },
-                ),
-              ),
-              const SizedBox(height: 24),
 
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Friendly Name',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.label),
-                ),
-                validator: (value) => value == null || value.isEmpty ? 'Required' : null,
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _isLoading ? null : _saveConfiguration,
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              widget.configuration == null
+                                  ? 'Save & Add'
+                                  : 'Update',
+                            ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-
-              if (_selectedType == ConfigType.m3uLocal) ...[
-                ListTile(
-                  title: Text(_localFilePath == null ? 'No file selected' : 'Selected: ${_localFilePath!.split('/').last}'),
-                  subtitle: Text(_localFilePath ?? 'Pick a .m3u or .m3u8 file'),
-                  leading: const Icon(Icons.insert_drive_file),
-                  trailing: ElevatedButton(
-                    onPressed: _pickM3UFile,
-                    child: const Text('Pick File'),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    side: BorderSide(color: Colors.grey.shade400),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ] else if (_selectedType == ConfigType.xtream) ...[
-                TextFormField(
-                  controller: _urlController,
-                  decoration: const InputDecoration(labelText: 'Server URL', border: OutlineInputBorder(), prefixIcon: Icon(Icons.computer)),
-                  validator: (value) => value == null || value.isEmpty ? 'Required' : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _usernameController,
-                  decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder(), prefixIcon: Icon(Icons.person)),
-                  validator: (value) => value == null || value.isEmpty ? 'Required' : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _passwordController,
-                  decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder(), prefixIcon: Icon(Icons.lock)),
-                  obscureText: true,
-                  validator: (value) => value == null || value.isEmpty ? 'Required' : null,
-                ),
-              ] else ...[
-                TextFormField(
-                  controller: _urlController,
-                  decoration: InputDecoration(
-                    labelText: _selectedType == ConfigType.directLink ? 'Stream URL' : 'M3U Playlist URL',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.link),
-                  ),
-                  validator: (value) => value == null || value.isEmpty ? 'Required' : null,
-                ),
-              ],
-
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _saveConfiguration,
-                  child: _isLoading ? const CircularProgressIndicator() : Text(widget.configuration == null ? 'Save & Add' : 'Update'),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  Widget _buildSourceTypeSelector() {
+    final theme = Theme.of(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 520) {
+          return SegmentedButton<ConfigType>(
+            segments: [
+              for (final type in _configTypes)
+                ButtonSegment(
+                  value: type,
+                  label: Text(_typeLabel(type)),
+                  icon: Icon(_typeIcon(type)),
+                ),
+            ],
+            selected: {_selectedType},
+            onSelectionChanged: (Set<ConfigType> newSelection) {
+              setState(() => _selectedType = newSelection.first);
+            },
+          );
+        }
+
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final type in _configTypes)
+              ChoiceChip(
+                label: Text(_typeLabel(type)),
+                avatar: Icon(_typeIcon(type), size: 18),
+                selected: _selectedType == type,
+                onSelected: (_) => setState(() => _selectedType = type),
+                selectedColor: theme.colorScheme.secondaryContainer,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  static const _configTypes = [
+    ConfigType.m3uNetwork,
+    ConfigType.m3uLocal,
+    ConfigType.xtream,
+    ConfigType.directLink,
+  ];
+
+  String _typeLabel(ConfigType type) {
+    switch (type) {
+      case ConfigType.m3uNetwork:
+        return 'URL';
+      case ConfigType.m3uLocal:
+        return 'File';
+      case ConfigType.xtream:
+        return 'Xtream';
+      case ConfigType.directLink:
+        return 'Direct';
+    }
+  }
+
+  IconData _typeIcon(ConfigType type) {
+    switch (type) {
+      case ConfigType.m3uNetwork:
+        return Icons.link;
+      case ConfigType.m3uLocal:
+        return Icons.file_open;
+      case ConfigType.xtream:
+        return Icons.dns;
+      case ConfigType.directLink:
+        return Icons.play_circle;
+    }
+  }
+
   Future<void> _saveConfiguration() async {
     if (_selectedType == ConfigType.m3uLocal && _localFilePath == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please pick a file')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pick a .m3u or .m3u8 file first.')),
+      );
       return;
     }
     if (!_formKey.currentState!.validate()) return;
@@ -209,11 +317,20 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
       if (widget.configuration == null) {
         await context.read<ConfigurationViewModel>().addConfiguration(config);
       } else {
-        await context.read<ConfigurationViewModel>().updateConfiguration(config);
+        await context.read<ConfigurationViewModel>().updateConfiguration(
+          config,
+        );
       }
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
+      AppLogger.log('ConfigurationScreen: save failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Couldn't save this source. Try again."),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

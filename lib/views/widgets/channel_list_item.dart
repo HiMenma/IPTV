@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../models/channel.dart';
+import '../../theme/app_theme.dart';
 
 class ChannelListItem extends StatelessWidget {
   final Channel channel;
@@ -26,37 +27,54 @@ class ChannelListItem extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Material(
-        color: isSelected 
-          ? Theme.of(context).colorScheme.primaryContainer 
-          : Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        elevation: isSelected ? 4 : 0.5,
+        color: isSelected
+            ? Theme.of(context).colorScheme.primaryContainer
+            : Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).dividerColor,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        elevation: 0,
         child: ListTile(
           onTap: onTap,
           onLongPress: onLongPress,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
           leading: _buildLeading(context),
           title: Text(
             channel.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          subtitle: channel.category != null 
-            ? Text(
-                channel.category!,
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-              ) 
-            : null,
-          trailing: isSelected 
-            ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
-            : IconButton(
-                icon: Icon(
-                  isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: isFavorite ? Colors.red : null,
+          subtitle: channel.category != null
+              ? Text(
+                  channel.category!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                )
+              : null,
+          trailing: isSelected
+              ? Icon(
+                  Icons.check_circle,
+                  color: Theme.of(context).colorScheme.primary,
+                )
+              : IconButton(
+                  icon: Icon(
+                    isFavorite ? Icons.favorite : Icons.favorite_border,
+                    color: isFavorite
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                  ),
+                  onPressed: onFavoriteToggle,
                 ),
-                onPressed: onFavoriteToggle,
-              ),
         ),
       ),
     );
@@ -68,15 +86,15 @@ class ChannelListItem extends StatelessWidget {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceVariant,
-          borderRadius: BorderRadius.circular(8),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         child: const Icon(Icons.tv),
       );
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: CachedNetworkImage(
         imageUrl: channel.logoUrl!,
         width: 48,
@@ -88,7 +106,7 @@ class ChannelListItem extends StatelessWidget {
           child: Container(color: Colors.white),
         ),
         errorWidget: (context, url, error) => Container(
-          color: Theme.of(context).colorScheme.surfaceVariant,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           child: const Icon(Icons.broken_image),
         ),
       ),

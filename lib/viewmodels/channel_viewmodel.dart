@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/channel.dart';
+import '../models/history_entry.dart';
 import '../repositories/favorite_repository_sqlite.dart';
 import '../repositories/history_repository_sqlite.dart';
 import '../repositories/configuration_repository.dart';
@@ -19,7 +20,7 @@ class ChannelViewModel extends ChangeNotifier {
 
   List<Channel> _channels = [];
   List<Channel> _favorites = [];
-  List<Channel> _history = [];
+  List<HistoryEntry> _historyEntries = [];
   Set<String> _favoriteIds = {};
   bool _isLoading = false;
   String? _error;
@@ -31,20 +32,23 @@ class ChannelViewModel extends ChangeNotifier {
     ChannelCacheRepositorySQLite? cacheRepository,
     XtreamService? xtreamService,
     M3UService? m3uService,
-  })  : _favoriteRepository = favoriteRepository ?? FavoriteRepositorySQLite(),
-        _historyRepository = historyRepository ?? HistoryRepositorySQLite(),
-        _configRepository = configRepository ?? ConfigurationRepository(),
-        _cacheRepository = cacheRepository ?? ChannelCacheRepositorySQLite(),
-        _xtreamService = xtreamService ?? XtreamService(),
-        _m3uService = m3uService ?? M3UService();
+  }) : _favoriteRepository = favoriteRepository ?? FavoriteRepositorySQLite(),
+       _historyRepository = historyRepository ?? HistoryRepositorySQLite(),
+       _configRepository = configRepository ?? ConfigurationRepository(),
+       _cacheRepository = cacheRepository ?? ChannelCacheRepositorySQLite(),
+       _xtreamService = xtreamService ?? XtreamService(),
+       _m3uService = m3uService ?? M3UService();
 
   List<Channel> get channels => _channels;
   List<Channel> get favorites => _favorites;
-  List<Channel> get history => _history;
+  List<HistoryEntry> get historyEntries => _historyEntries;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  Future<void> loadChannels(String configId, {bool forceRefresh = false}) async {
+  Future<void> loadChannels(
+    String configId, {
+    bool forceRefresh = false,
+  }) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -60,11 +64,13 @@ class ChannelViewModel extends ChangeNotifier {
         final cachedChannels = await _cacheRepository.loadChannels(configId);
         if (cachedChannels != null && cachedChannels.isNotEmpty) {
           _channels = cachedChannels;
-          debugPrint('Loaded ${_channels.length} channels from cache for $configId');
-          
+          debugPrint(
+            'Loaded ${_channels.length} channels from cache for $configId',
+          );
+
           // Load favorite IDs for quick lookup
           await _loadFavoriteIds();
-          
+
           _isLoading = false;
           notifyListeners();
           return;
@@ -72,8 +78,10 @@ class ChannelViewModel extends ChangeNotifier {
       }
 
       // Load from source
-      debugPrint('Loading channels from source for $configId (forceRefresh: $forceRefresh)');
-      
+      debugPrint(
+        'Loading channels from source for $configId (forceRefresh: $forceRefresh)',
+      );
+
       switch (config.type) {
         case ConfigType.xtream:
           final serverUrl = config.credentials['serverUrl'] as String;
@@ -115,15 +123,15 @@ class ChannelViewModel extends ChangeNotifier {
               streamUrl: url,
               configId: config.id,
               category: 'Direct Link',
-            )
+            ),
           ];
           break;
       }
-      
+
       // Save to cache
       await _cacheRepository.saveChannels(configId, _channels);
       debugPrint('Saved ${_channels.length} channels to cache for $configId');
-      
+
       // Load favorite IDs for quick lookup
       await _loadFavoriteIds();
     } catch (e) {
@@ -153,16 +161,20 @@ class ChannelViewModel extends ChangeNotifier {
     try {
       final favoriteRecords = await _favoriteRepository.getAll();
       _favoriteIds = favoriteRecords.map((f) => f.channelId).toSet();
-      
+
       if (_favoriteIds.isEmpty) {
         _favorites = [];
         return;
       }
-      
+
       // Batch load channels from cache by IDs
-      _favorites = await _cacheRepository.getChannelsByIds(_favoriteIds.toList());
-      
-      debugPrint('Loaded ${_favorites.length} favorite channels from database cache');
+      _favorites = await _cacheRepository.getChannelsByIds(
+        _favoriteIds.toList(),
+      );
+
+      debugPrint(
+        'Loaded ${_favorites.length} favorite channels from database cache',
+      );
     } catch (e) {
       _error = 'Failed to load favorites: $e';
       _favorites = [];
@@ -181,34 +193,42 @@ class ChannelViewModel extends ChangeNotifier {
     try {
       final historyRecords = await _historyRepository.getAll();
       if (historyRecords.isEmpty) {
-        _history = [];
+        _historyEntries = [];
         return;
       }
-      
+
       final historyIds = historyRecords.map((r) => r.channelId).toList();
-      
+
       // Batch load channels from cache
-      final unsortedChannels = await _cacheRepository.getChannelsByIds(historyIds);
-      
+      final unsortedChannels = await _cacheRepository.getChannelsByIds(
+        historyIds,
+      );
+
       // Re-sort to maintain history order (newest first)
-      final channelMap = {for (var channel in unsortedChannels) channel.id: channel};
-      _history = historyIds
-          .map((id) => channelMap[id])
-          .where((channel) => channel != null)
-          .cast<Channel>()
-          .toList();
-      
-      debugPrint('Loaded ${_history.length} history channels from database cache');
+      final channelMap = {
+        for (var channel in unsortedChannels) channel.id: channel,
+      };
+      _historyEntries = [
+        for (final record in historyRecords)
+          if (channelMap[record.channelId] != null)
+            HistoryEntry(
+              channel: channelMap[record.channelId]!,
+              watchedAt: record.watchedAt,
+            ),
+      ];
+
+      debugPrint(
+        'Loaded ${_historyEntries.length} history channels from database cache',
+      );
     } catch (e) {
       _error = 'Failed to load history: $e';
-      _history = [];
+      _historyEntries = [];
       debugPrint('Error loading history: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
-
 
   bool isFavorite(String channelId) {
     return _favoriteIds.contains(channelId);
@@ -217,22 +237,22 @@ class ChannelViewModel extends ChangeNotifier {
   Future<void> toggleFavorite(String channelId) async {
     try {
       final wasFavorite = _favoriteIds.contains(channelId);
-      
+
       if (wasFavorite) {
         await _favoriteRepository.remove(channelId);
         _favoriteIds.remove(channelId);
-        
+
         // Remove from favorites list without reloading
         _favorites.removeWhere((channel) => channel.id == channelId);
       } else {
         await _favoriteRepository.add(channelId);
         _favoriteIds.add(channelId);
-        
+
         // Note: When adding a favorite, we don't add to _favorites list here
         // because we don't have the Channel object. It will be loaded next time
         // the favorites screen is opened.
       }
-      
+
       // Notify listeners to update UI
       notifyListeners();
     } catch (e) {
@@ -245,7 +265,7 @@ class ChannelViewModel extends ChangeNotifier {
   Future<void> clearHistory() async {
     try {
       await _historyRepository.clear();
-      _history = [];
+      _historyEntries = [];
       notifyListeners();
     } catch (e) {
       _error = 'Failed to clear history: $e';

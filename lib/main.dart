@@ -18,22 +18,26 @@ void main() async {
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
     AppLogger.log(
-        'FlutterError: ${details.exception}\n${details.stack ?? 'no stack'}');
+      'FlutterError: ${details.exception}\n${details.stack ?? 'no stack'}',
+    );
   };
 
-  runZonedGuarded<Future<void>>(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+  runZonedGuarded<Future<void>>(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
 
-    // Initialize logger
-    await AppLogger.init();
+      // Initialize logger
+      await AppLogger.init();
 
-    // Initialize database factory for Web/Desktop platforms
-    DatabaseHelper.initPlatformFactory();
+      // Initialize database factory for Web/Desktop platforms
+      DatabaseHelper.initPlatformFactory();
 
-    runApp(const MyApp());
-  }, (Object error, StackTrace stack) {
-    AppLogger.log('UncaughtError: $error\n$stack');
-  });
+      runApp(const MyApp());
+    },
+    (Object error, StackTrace stack) {
+      AppLogger.log('UncaughtError: $error\n$stack');
+    },
+  );
 }
 
 class MyApp extends StatefulWidget {
@@ -95,39 +99,64 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const FavoritesScreen(),
-    const HistoryScreen(),
-  ];
+  void _selectTab(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final screens = <Widget>[
+      const HomeScreen(),
+      FavoritesScreen(onBrowsePlaylists: () => _selectTab(0)),
+      HistoryScreen(onBrowsePlaylists: () => _selectTab(0)),
+    ];
+
+    final useRail = MediaQuery.sizeOf(context).width >= 720;
+    if (useRail) {
+      return Scaffold(
+        body: Row(
+          children: [
+            SafeArea(
+              child: NavigationRail(
+                selectedIndex: _currentIndex,
+                onDestinationSelected: _selectTab,
+                labelType: NavigationRailLabelType.all,
+                destinations: const [
+                  NavigationRailDestination(
+                    icon: Icon(Icons.tv),
+                    label: Text('Playlists'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.favorite),
+                    label: Text('Favorites'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.history),
+                    label: Text('History'),
+                  ),
+                ],
+              ),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: IndexedStack(index: _currentIndex, children: screens),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: IndexedStack(index: _currentIndex, children: screens),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onDestinationSelected: _selectTab,
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.tv),
-            label: 'Channels',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite),
-            label: 'Favorites',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history),
-            label: 'History',
-          ),
+          NavigationDestination(icon: Icon(Icons.tv), label: 'Playlists'),
+          NavigationDestination(icon: Icon(Icons.favorite), label: 'Favorites'),
+          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
         ],
       ),
     );

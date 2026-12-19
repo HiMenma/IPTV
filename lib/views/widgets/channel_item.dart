@@ -30,14 +30,14 @@ class ChannelItem extends StatelessWidget {
           channel.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w500),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         subtitle: channel.category != null
             ? Text(
                 channel.category!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
+                style: Theme.of(context).textTheme.bodySmall,
               )
             : null,
         trailing: _buildTrailing(context),
@@ -78,7 +78,11 @@ class ChannelItem extends StatelessWidget {
 
   Widget? _buildTrailing(BuildContext context) {
     if (!showFavoriteButton) {
-      return const Icon(Icons.play_arrow);
+      return IconButton(
+        icon: const Icon(Icons.play_arrow),
+        onPressed: onTap,
+        tooltip: 'Play',
+      );
     }
 
     return Row(
@@ -88,12 +92,16 @@ class ChannelItem extends StatelessWidget {
           IconButton(
             icon: Icon(
               isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: isFavorite ? Theme.of(context).colorScheme.error : null,
+              color: isFavorite ? Theme.of(context).colorScheme.primary : null,
             ),
             onPressed: onToggleFavorite,
             tooltip: isFavorite ? 'Remove from favorites' : 'Add to favorites',
           ),
-        const Icon(Icons.play_arrow),
+        IconButton(
+          icon: const Icon(Icons.play_arrow),
+          onPressed: onTap,
+          tooltip: 'Play',
+        ),
       ],
     );
   }
