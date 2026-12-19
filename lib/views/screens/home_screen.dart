@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../models/configuration.dart';
 import '../../viewmodels/configuration_viewmodel.dart';
 import '../../providers/theme_provider.dart';
+import '../../theme/app_theme.dart';
 import '../widgets/configuration_card.dart';
 import 'configuration_screen.dart';
 import 'channel_list_screen.dart';
@@ -15,6 +16,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _isReordering = false;
+
   @override
   void initState() {
     super.initState();
@@ -27,25 +30,42 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('IPTV Player'),
+        title: const Text('My Playlists'),
         actions: [
           Consumer<ThemeProvider>(
             builder: (context, themeProvider, child) {
               return PopupMenuButton<ThemeMode>(
                 icon: Icon(_getThemeIcon(themeProvider.themeMode)),
-                tooltip: 'Theme Mode',
+                tooltip: 'Theme mode',
                 onSelected: (mode) => themeProvider.setThemeMode(mode),
                 itemBuilder: (context) => [
-                  const PopupMenuItem(value: ThemeMode.system, child: Text('System Default')),
-                  const PopupMenuItem(value: ThemeMode.light, child: Text('Light Mode')),
-                  const PopupMenuItem(value: ThemeMode.dark, child: Text('Dark Mode')),
+                  CheckedPopupMenuItem(
+                    value: ThemeMode.system,
+                    checked: themeProvider.themeMode == ThemeMode.system,
+                    child: const Text('System default'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: ThemeMode.light,
+                    checked: themeProvider.themeMode == ThemeMode.light,
+                    child: const Text('Light mode'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: ThemeMode.dark,
+                    checked: themeProvider.themeMode == ThemeMode.dark,
+                    child: const Text('Dark mode'),
+                  ),
                 ],
               );
             },
           ),
           IconButton(
+            icon: Icon(_isReordering ? Icons.check : Icons.reorder),
+            tooltip: _isReordering ? 'Done reordering' : 'Reorder playlists',
+            onPressed: () => setState(() => _isReordering = !_isReordering),
+          ),
+          IconButton(
             icon: const Icon(Icons.add),
-            tooltip: 'Add Configuration',
+            tooltip: 'Add playlist',
             onPressed: () => _navigateToAddConfiguration(context),
           ),
         ],
@@ -61,15 +81,21 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+                  Icon(
+                    Icons.error_outline,
+                    size: 48,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     viewModel.error!,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: () => viewModel.loadConfigurations(),
                     child: const Text('Retry'),
                   ),
@@ -80,43 +106,105 @@ class _HomeScreenState extends State<HomeScreen> {
 
           if (viewModel.configurations.isEmpty) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.tv_off, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No configurations yet',
-                    style: TextStyle(fontSize: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Add a configuration to get started',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.tv_off,
+                      size: 56,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'No playlists yet',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Add an M3U link, a local file, or an Xtream account to start watching.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    FilledButton.icon(
+                      onPressed: () => _navigateToAddConfiguration(context),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add playlist'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
 
-          // Use ReorderableListView for drag-and-drop support
-          return ReorderableListView.builder(
-            padding: const EdgeInsets.all(8),
-            itemCount: viewModel.configurations.length,
-            onReorder: (oldIndex, newIndex) {
-              viewModel.reorderConfigurations(oldIndex, newIndex);
-            },
-            itemBuilder: (context, index) {
-              final config = viewModel.configurations[index];
-              return ConfigurationCard(
-                key: ValueKey(config.id), // Key is required for reordering
-                configuration: config,
-                onTap: () => _navigateToChannelList(context, config),
-                onEdit: () => _navigateToEditConfiguration(context, config),
-                onDelete: () => _deleteConfiguration(context, config),
-                onRefresh: () => _refreshConfiguration(context, config.id),
-              );
-            },
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.xs,
+                ),
+                child: Text(
+                  'Choose a source to start browsing channels.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ReorderableListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  buildDefaultDragHandles: false,
+                  itemCount: viewModel.configurations.length,
+                  onReorder: (oldIndex, newIndex) {
+                    viewModel.reorderConfigurations(oldIndex, newIndex);
+                  },
+                  itemBuilder: (context, index) {
+                    final config = viewModel.configurations[index];
+                    return Padding(
+                      key: ValueKey(config.id),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: ConfigurationCard(
+                        configuration: config,
+                        isReordering: _isReordering,
+                        dragHandle: ReorderableDragStartListener(
+                          index: index,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            child: Icon(
+                              Icons.drag_indicator,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        onTap: () => _navigateToChannelList(context, config),
+                        onEdit: () =>
+                            _navigateToEditConfiguration(context, config),
+                        onDelete: () => _deleteConfiguration(context, config),
+                        onClearCache: () =>
+                            _clearConfigurationCache(context, config.id),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -135,14 +223,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void _navigateToAddConfiguration(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const ConfigurationScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const ConfigurationScreen()),
     );
   }
 
   void _navigateToEditConfiguration(
-      BuildContext context, Configuration config) {
+    BuildContext context,
+    Configuration config,
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -152,11 +240,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _deleteConfiguration(
-      BuildContext context, Configuration config) async {
+    BuildContext context,
+    Configuration config,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Configuration'),
+        title: const Text('Delete playlist'),
         content: Text('Are you sure you want to delete "${config.name}"?'),
         actions: [
           TextButton(
@@ -166,7 +256,8 @@ class _HomeScreenState extends State<HomeScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error),
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -179,20 +270,28 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 清除该配置的本地缓存（DB + Service 内存缓存），下次进入频道页时重新加载。
-  Future<void> _refreshConfiguration(BuildContext context, String configId) async {
+  Future<void> _clearConfigurationCache(
+    BuildContext context,
+    String configId,
+  ) async {
     await context.read<ConfigurationViewModel>().refreshConfiguration(configId);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已清除缓存，下次打开将重新加载')),
+        const SnackBar(
+          content: Text('Cache cleared. Reopen this playlist to reload.'),
+        ),
       );
     }
   }
 
   IconData _getThemeIcon(ThemeMode mode) {
     switch (mode) {
-      case ThemeMode.system: return Icons.brightness_auto;
-      case ThemeMode.light: return Icons.light_mode;
-      case ThemeMode.dark: return Icons.dark_mode;
+      case ThemeMode.system:
+        return Icons.brightness_auto;
+      case ThemeMode.light:
+        return Icons.light_mode;
+      case ThemeMode.dark:
+        return Icons.dark_mode;
     }
   }
 }

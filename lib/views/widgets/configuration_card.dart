@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
 import '../../models/configuration.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/date_format.dart';
 
 class ConfigurationCard extends StatelessWidget {
   final Configuration configuration;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-  final VoidCallback onRefresh;
+  final VoidCallback onClearCache;
+  final bool isReordering;
+  final Widget? dragHandle;
 
   const ConfigurationCard({
     super.key,
@@ -15,135 +19,106 @@ class ConfigurationCard extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
-    required this.onRefresh,
+    required this.onClearCache,
+    this.isReordering = false,
+    this.dragHandle,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Card(
-      elevation: 2,
-      margin: const EdgeInsets.symmetric(vertical: 6),
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        onTap: isReordering ? null : onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  _buildTypeIcon(context),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              if (isReordering) ...[
+                if (dragHandle != null) dragHandle!,
+                const SizedBox(width: 4),
+              ],
+              _buildTypeIcon(context),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      configuration.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(
-                          configuration.name,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                        ),
-                        const SizedBox(height: 4),
                         if (configuration.lastRefreshed != null)
                           Text(
-                            'Updated: ${_formatDate(configuration.lastRefreshed!)}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            'Updated ${formatDateTime(context, configuration.lastRefreshed!)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          )
+                        else
+                          Text(
+                            'Not loaded yet',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
+                        if (configuration.type == ConfigType.xtream &&
+                            configuration.accountStatus != null)
+                          _buildAccountStatus(context),
+                        if (configuration.type == ConfigType.xtream &&
+                            configuration.expirationDate != null)
+                          _buildExpiration(context),
                       ],
                     ),
-                  ),
-                  if (configuration.type == ConfigType.xtream && configuration.expirationDate != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: _getExpirationColor(context, configuration.expirationDate!)
-                            .withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Expires: ${_formatExpirationDate(configuration.expirationDate!)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _getExpirationColor(context, configuration.expirationDate!),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-              if (configuration.type == ConfigType.xtream && configuration.accountStatus != null) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(
-                      configuration.accountStatus?.toLowerCase() == 'active'
-                          ? Icons.check_circle
-                          : Icons.error,
-                      size: 16,
-                      color: configuration.accountStatus?.toLowerCase() == 'active'
-                          ? Colors.green
-                          : Colors.red,
+              if (!isReordering)
+                PopupMenuButton<String>(
+                  tooltip: 'More options',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'edit':
+                        onEdit();
+                      case 'clear_cache':
+                        onClearCache();
+                      case 'delete':
+                        onDelete();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: _MenuRow(icon: Icons.edit, label: 'Edit'),
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      configuration.accountStatus!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: configuration.accountStatus?.toLowerCase() == 'active'
-                            ? Colors.green
-                            : Colors.red,
-                        fontWeight: FontWeight.bold,
+                    const PopupMenuItem(
+                      value: 'clear_cache',
+                      child: _MenuRow(
+                        icon: Icons.cleaning_services_outlined,
+                        label: 'Clear cache',
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: _MenuRow(
+                        icon: Icons.delete_outline,
+                        label: 'Delete',
+                        color: scheme.error,
                       ),
                     ),
                   ],
                 ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton.icon(
-                    onPressed: onRefresh,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Refresh'),
-                  ),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'edit') onEdit();
-                      if (value == 'delete') onDelete();
-                    },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Row(
-                          children: [
-                            Icon(Icons.edit, size: 20),
-                            SizedBox(width: 8),
-                            Text('Edit'),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete, size: 20, color: Colors.red),
-                            SizedBox(width: 8),
-                            Text('Delete', style: TextStyle(color: Colors.red)),
-                          ],
-                        ),
-                      ),
-                    ],
-                    child: const Padding(
-                      padding: EdgeInsets.all(8.0),
-                      child: Icon(Icons.more_vert),
-                    ),
-                  ),
-                ],
-              ),
             ],
           ),
         ),
@@ -151,51 +126,86 @@ class ConfigurationCard extends StatelessWidget {
     );
   }
 
-  Widget _buildTypeIcon(BuildContext context) {
-    IconData icon;
-    Color color;
+  Widget _buildAccountStatus(BuildContext context) {
+    final theme = Theme.of(context);
+    final isActive = configuration.accountStatus?.toLowerCase() == 'active';
+    final color = isActive
+        ? theme.colorScheme.primary
+        : theme.colorScheme.error;
 
-    switch (configuration.type) {
-      case ConfigType.xtream:
-        icon = Icons.dns;
-        color = Colors.purple;
-        break;
-      case ConfigType.m3uNetwork:
-        icon = Icons.link;
-        color = Colors.blue;
-        break;
-      case ConfigType.m3uLocal:
-        icon = Icons.folder;
-        color = Colors.orange;
-        break;
-      case ConfigType.directLink:
-        icon = Icons.play_circle;
-        color = Colors.green;
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(icon, color: color),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isActive ? Icons.check_circle_outline : Icons.error_outline,
+          size: 16,
+          color: color,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          configuration.accountStatus!,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 
-  String _formatDate(DateTime date) {
-    return DateFormat('MMM d, h:mm a').format(date);
-  }
-
-  String _formatExpirationDate(DateTime date) {
-    return DateFormat('yyyy-MM-dd').format(date);
-  }
-
-  Color _getExpirationColor(BuildContext context, DateTime expiration) {
+  Widget _buildExpiration(BuildContext context) {
+    final theme = Theme.of(context);
+    final expiration = configuration.expirationDate!;
     final daysLeft = expiration.difference(DateTime.now()).inDays;
-    if (daysLeft < 7) return Colors.red;
-    if (daysLeft < 30) return Colors.orange;
-    return Colors.green;
+    final color = daysLeft < 7
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurfaceVariant;
+
+    return Text(
+      'Expires ${formatDate(context, expiration)}',
+      style: theme.textTheme.bodySmall?.copyWith(color: color),
+    );
+  }
+
+  Widget _buildTypeIcon(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        switch (configuration.type) {
+          ConfigType.xtream => Icons.dns,
+          ConfigType.m3uNetwork => Icons.link,
+          ConfigType.m3uLocal => Icons.folder,
+          ConfigType.directLink => Icons.play_circle,
+        },
+        size: 20,
+        color: scheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color? color;
+
+  const _MenuRow({required this.icon, required this.label, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 8),
+        Text(label, style: TextStyle(color: color)),
+      ],
+    );
   }
 }

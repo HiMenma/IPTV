@@ -3,16 +3,22 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../viewmodels/channel_viewmodel.dart';
 import '../../models/channel.dart';
+import '../../models/history_entry.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/time_format.dart';
 import 'player_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  final VoidCallback onBrowsePlaylists;
+
+  const HistoryScreen({super.key, required this.onBrowsePlaylists});
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveClientMixin {
+class _HistoryScreenState extends State<HistoryScreen>
+    with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -44,8 +50,7 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
     super.build(context); // Required for AutomaticKeepAliveClientMixin
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Browse History'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        title: const Text('History'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -54,7 +59,7 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
           ),
           Consumer<ChannelViewModel>(
             builder: (context, viewModel, child) {
-              if (viewModel.history.isNotEmpty) {
+              if (viewModel.historyEntries.isNotEmpty) {
                 return IconButton(
                   icon: const Icon(Icons.delete_sweep),
                   onPressed: () => _clearHistory(context),
@@ -77,15 +82,21 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+                  Icon(
+                    Icons.error_outline,
+                    size: 48,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     viewModel.error!,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: () => viewModel.loadHistory(),
                     child: const Text('Retry'),
                   ),
@@ -94,47 +105,54 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
             );
           }
 
-          if (viewModel.history.isEmpty) {
+          if (viewModel.historyEntries.isEmpty) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.history, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No history yet',
-                    style: TextStyle(fontSize: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Channels you watch will appear here',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: () => context.read<ChannelViewModel>().loadHistory(),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh'),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.history,
+                      size: 56,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'No history yet',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Channels you watch will appear here',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    FilledButton.icon(
+                      onPressed: widget.onBrowsePlaylists,
+                      icon: const Icon(Icons.tv),
+                      label: const Text('Browse playlists'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(8),
-            itemCount: viewModel.history.length,
-            // Add explicit item extent for better performance
-            itemExtent: 80.0,
-            // Enable caching for better scrolling performance
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            itemCount: viewModel.historyEntries.length,
+            itemExtent: 88.0,
             cacheExtent: 500.0,
             itemBuilder: (context, index) {
-              final channel = viewModel.history[index];
+              final entry = viewModel.historyEntries[index];
               return _HistoryChannelCard(
-                key: ValueKey(channel.id),
-                channel: channel,
-                onPlay: () => _playChannel(context, channel),
+                key: ValueKey(entry.channel.id),
+                entry: entry,
+                onPlay: () => _playChannel(context, entry.channel),
               );
             },
           );
@@ -146,9 +164,7 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
   void _playChannel(BuildContext context, Channel channel) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => PlayerScreen(channel: channel),
-      ),
+      MaterialPageRoute(builder: (context) => PlayerScreen(channel: channel)),
     );
   }
 
@@ -156,8 +172,10 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear History'),
-        content: const Text('Are you sure you want to clear all browse history?'),
+        title: const Text('Clear history'),
+        content: const Text(
+          'Are you sure you want to clear all browse history?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -165,7 +183,9 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Clear'),
           ),
         ],
@@ -176,15 +196,15 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
       try {
         await context.read<ChannelViewModel>().clearHistory();
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('History cleared')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('History cleared')));
         }
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Failed to clear history: $e'),
+              content: const Text('Failed to clear history. Try again.'),
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
@@ -195,19 +215,22 @@ class _HistoryScreenState extends State<HistoryScreen> with AutomaticKeepAliveCl
 }
 
 class _HistoryChannelCard extends StatelessWidget {
-  final Channel channel;
+  final HistoryEntry entry;
   final VoidCallback onPlay;
 
   const _HistoryChannelCard({
     super.key,
-    required this.channel,
+    required this.entry,
     required this.onPlay,
   });
 
   @override
   Widget build(BuildContext context) {
+    final channel = entry.channel;
+    final theme = Theme.of(context);
+
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
       child: ListTile(
         leading: channel.logoUrl != null && channel.logoUrl!.isNotEmpty
             ? CachedNetworkImage(
@@ -226,7 +249,8 @@ class _HistoryChannelCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                errorWidget: (context, url, error) => const Icon(Icons.tv, size: 40),
+                errorWidget: (context, url, error) =>
+                    const Icon(Icons.tv, size: 40),
                 maxHeightDiskCache: 200,
                 maxWidthDiskCache: 200,
                 memCacheHeight: 200,
@@ -237,18 +261,31 @@ class _HistoryChannelCard extends StatelessWidget {
           channel.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w500),
+          style: theme.textTheme.titleMedium,
         ),
-        subtitle: channel.category != null
-            ? Text(
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (channel.category != null)
+              Text(
                 channel.category!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
-              )
-            : null,
+                style: theme.textTheme.bodySmall,
+              ),
+            Text(
+              formatRelativeTime(entry.watchedAt),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
         trailing: IconButton(
-          icon: Icon(Icons.play_arrow, color: Theme.of(context).colorScheme.primary),
+          icon: Icon(Icons.play_arrow, color: theme.colorScheme.primary),
           onPressed: onPlay,
           tooltip: 'Play',
         ),
