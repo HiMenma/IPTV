@@ -55,7 +55,8 @@ base64 release.keystore > release.keystore.base64
 | `KEYSTORE_FILE` | Base64 编码的 keystore 文件内容 | 从 `release.keystore.base64` 复制 |
 | `KEYSTORE_PASSWORD` | Keystore 密码 | `your_keystore_password` |
 | `KEY_ALIAS` | 密钥别名 | `iptv-player` |
-| `KEY_PASSWORD` | 密钥密码 | `your_key_password` |
+
+> 当前 `release.keystore` 为 PKCS12 格式：`KEYSTORE_PASSWORD` 同时用作 keystore 与 key 的密码，`KEY_PASSWORD` 不使用。
 
 ### 更新工作流文件
 
