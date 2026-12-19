@@ -9,7 +9,7 @@
 编辑 `README.md`，将以下内容中的 `YOUR_USERNAME` 替换为你的 GitHub 用户名：
 
 ```markdown
-[![构建状态](https://github.com/himenma/IPTV/actions/workflows/build-release.yml/badge.svg)](https://github.com/himenma/IPTV/actions/workflows/build-release.yml)
+[![构建状态](https://github.com/himenma/IPTV/actions/workflows/ci.yml/badge.svg)](https://github.com/himenma/IPTV/actions/workflows/ci.yml)
 [![最新版本](https://img.shields.io/github/v/release/himenma/IPTV)](https://github.com/himenma/IPTV/releases/latest)
 [![下载量](https://img.shields.io/github/downloads/himenma/IPTV/total)](https://github.com/himenma/IPTV/releases)
 ```
@@ -27,7 +27,7 @@
 
 ### 3. 验证工作流文件
 
-确认 `.github/workflows/build-release.yml` 文件已正确创建并提交到仓库。
+确认 `.github/workflows/ci.yml` 文件已正确创建并提交到仓库。
 
 ## 🔐 可选配置（Android 签名）
 
@@ -59,7 +59,7 @@ base64 release.keystore > release.keystore.base64
 
 ### 更新工作流文件
 
-在 `.github/workflows/build-release.yml` 的 Android 构建部分添加签名步骤：
+在 `.github/workflows/ci.yml` 的 Android 构建部分添加签名步骤：
 
 ```yaml
 - name: 解码 Keystore
@@ -123,7 +123,7 @@ compose.desktop {
 
 1. 手动触发一次构建：
    - 进入 **Actions** 页面
-   - 选择 "构建发布包" 工作流
+   - 选择 "CI 自动打包" 工作流
    - 点击 **Run workflow**
    - 输入测试版本号（如 `0.0.1`）
    - 点击 **Run workflow**

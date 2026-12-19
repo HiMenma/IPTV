@@ -82,7 +82,7 @@ storeFile=<keystore 路径，如 ../release.keystore 或绝对路径>
 
 **方式二：CI 构建 —— 使用仓库 Secrets**
 
-推送 `v*` 标签触发 `.github/workflows/build-release.yml`，工作流通过 `KEYSTORE_FILE`（base64编码的 keystore）、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 四个 Secret 注入签名参数。
+推送 `v*` 标签触发 `.github/workflows/ci.yml`，工作流通过 `KEYSTORE_FILE`（base64编码的 keystore）、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 四个 Secret 注入签名参数。推送到 `main` 或提交 Pull Request 也会触发打包，产物在 Actions 的 Artifacts 中。
 
 > 注意：历史版本曾把 `release.keystore` 提交进 git。若该密钥曾用于发布，请在 Google Play Console **轮换（rotate）上传密钥**。
 
