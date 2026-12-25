@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:chewie/chewie.dart';
 import '../../viewmodels/player_viewmodel.dart';
 import '../../models/channel.dart';
 import '../../services/player_service.dart';
+import '../../theme/app_theme.dart';
 
 class PlayerScreen extends StatefulWidget {
   final Channel channel;
@@ -48,11 +48,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
           appBar: AppBar(
             title: Text(
               widget.channel.name,
-              style: const TextStyle(color: Colors.white),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFEDEDF1),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             backgroundColor: Colors.black,
             elevation: 0,
-            iconTheme: const IconThemeData(color: Colors.white),
+            surfaceTintColor: Colors.transparent,
+            centerTitle: false,
+            iconTheme: const IconThemeData(color: Color(0xFFEDEDF1), size: 20),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
               onPressed: () => Navigator.pop(context),
@@ -94,19 +102,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Widget _buildReconnectOverlay(PlayerViewModel viewModel) {
+    const softPalette = AlmaPalette.softDark;
     return Container(
-      color: Colors.black54,
+      color: const Color(0x9E000000),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(
-              color: Theme.of(context).colorScheme.primary,
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Color(0xFFC6C8CE),
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Text(
               viewModel.error ?? 'Reconnecting...',
-              style: const TextStyle(color: Colors.white),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: softPalette.foreground),
             ),
           ],
         ),
@@ -125,25 +140,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(
-              width: 32,
-              height: 32,
+              width: 28,
+              height: 28,
               child: CircularProgressIndicator(
-                strokeWidth: 3,
-                color: Colors.white,
+                strokeWidth: 2.5,
+                color: Color(0xFFC6C8CE),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Connecting to ${widget.channel.name}...',
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: const Color(0xFFEDEDF1),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFB9B9C1),
+              ),
               child: const Text('Cancel'),
             ),
           ],
@@ -153,55 +172,66 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Widget _buildErrorOverlay(PlayerViewModel viewModel) {
+    const palette = AlmaPalette.dark;
     return Container(
-      color: Colors.black.withOpacity(0.9),
+      color: const Color(0xE6000000),
       width: double.infinity,
       height: double.infinity,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.error_outline,
-                size: 72,
-                color: Colors.redAccent,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: palette.destructive.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Icon(
+                  Icons.error_outline_rounded,
+                  size: 24,
+                  color: palette.destructive,
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.lg),
               Text(
                 'Playback Error',
                 style: Theme.of(
                   context,
-                ).textTheme.titleLarge?.copyWith(color: Colors.white),
+                ).textTheme.titleLarge?.copyWith(color: palette.foreground),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 viewModel.error ?? 'Connection failed',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: palette.mutedForeground),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: AppSpacing.xl),
 
               // PRIMARY ESCAPE PATH
               FilledButton.icon(
                 onPressed: () => viewModel.playChannel(widget.channel),
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Retry Playback'),
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size(200, 50),
-                  foregroundColor: Colors.white,
+                  minimumSize: const Size(200, 40),
+                  backgroundColor: palette.primary,
+                  foregroundColor: palette.primaryForeground,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
                 label: const Text('Back to List'),
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(200, 50),
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white54),
+                  minimumSize: const Size(200, 40),
+                  foregroundColor: palette.foreground,
+                  side: BorderSide(color: palette.border),
                 ),
               ),
             ],

@@ -6,6 +6,7 @@ import '../../models/configuration.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/app_logger.dart';
 import '../../viewmodels/configuration_viewmodel.dart';
+import '../widgets/alma_surface.dart';
 
 class ConfigurationScreen extends StatefulWidget {
   final Configuration? configuration;
@@ -84,121 +85,139 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
               ? 'Add Configuration'
               : 'Edit Configuration',
         ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child:
+              Divider(height: 1, thickness: 1, color: context.palette.border),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Source type', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
-                  _buildSourceTypeSelector(),
-                  const SizedBox(height: AppSpacing.xl),
-                  TextFormField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Friendly name',
-                      prefixIcon: Icon(Icons.label),
+            child: AlmaSurface(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Source type',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: context.palette.foreground,
+                      ),
                     ),
-                    validator: (value) =>
-                        value == null || value.isEmpty ? 'Required' : null,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-
-                  if (_selectedType == ConfigType.m3uLocal) ...[
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildSourceTypeSelector(),
+                    const SizedBox(height: AppSpacing.lg),
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Friendly name',
+                        prefixIcon: Icon(Icons.label_outline_rounded),
                       ),
-                      title: Text(
-                        _localFilePath == null
-                            ? 'No file selected'
-                            : 'Selected: ${_localFilePath!.split('/').last}',
-                      ),
-                      subtitle: Text(
-                        _localFilePath ?? 'Pick a .m3u or .m3u8 file',
-                      ),
-                      leading: const Icon(Icons.insert_drive_file),
-                      trailing: FilledButton(
-                        onPressed: _pickM3UFile,
-                        child: const Text('Pick file'),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
+                      validator: (value) =>
+                          value == null || value.isEmpty ? 'Required' : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (_selectedType == ConfigType.m3uLocal) ...[
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
                         ),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        title: Text(
+                          _localFilePath == null
+                              ? 'No file selected'
+                              : 'Selected: ${_localFilePath!.split('/').last}',
+                        ),
+                        subtitle: Text(
+                          _localFilePath ?? 'Pick a .m3u or .m3u8 file',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        leading: const Icon(Icons.insert_drive_file_outlined),
+                        trailing: FilledButton(
+                          onPressed: _pickM3UFile,
+                          child: const Text('Pick file'),
+                        ),
+                        tileColor: context.palette.secondary,
+                        shape: RoundedRectangleBorder(
+                          side: BorderSide(
+                            color: context.palette.border,
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.row),
+                        ),
                       ),
-                    ),
-                  ] else if (_selectedType == ConfigType.xtream) ...[
-                    TextFormField(
-                      controller: _urlController,
-                      decoration: const InputDecoration(
-                        labelText: 'Server URL',
-                        prefixIcon: Icon(Icons.computer),
+                    ] else if (_selectedType == ConfigType.xtream) ...[
+                      TextFormField(
+                        controller: _urlController,
+                        decoration: const InputDecoration(
+                          labelText: 'Server URL',
+                          prefixIcon: Icon(Icons.computer_outlined),
+                        ),
+                        validator: (value) =>
+                            value == null || value.isEmpty ? 'Required' : null,
                       ),
-                      validator: (value) =>
-                          value == null || value.isEmpty ? 'Required' : null,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      controller: _usernameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Username',
-                        prefixIcon: Icon(Icons.person),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _usernameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                        validator: (value) =>
+                            value == null || value.isEmpty ? 'Required' : null,
                       ),
-                      validator: (value) =>
-                          value == null || value.isEmpty ? 'Required' : null,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      controller: _passwordController,
-                      decoration: const InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: Icon(Icons.lock),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _passwordController,
+                        decoration: const InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: Icon(Icons.lock_outline_rounded),
+                        ),
+                        obscureText: true,
+                        validator: (value) =>
+                            value == null || value.isEmpty ? 'Required' : null,
                       ),
-                      obscureText: true,
-                      validator: (value) =>
-                          value == null || value.isEmpty ? 'Required' : null,
-                    ),
-                  ] else ...[
-                    TextFormField(
-                      controller: _urlController,
-                      decoration: InputDecoration(
-                        labelText: _selectedType == ConfigType.directLink
-                            ? 'Stream URL'
-                            : 'M3U playlist URL',
-                        prefixIcon: const Icon(Icons.link),
+                    ] else ...[
+                      TextFormField(
+                        controller: _urlController,
+                        decoration: InputDecoration(
+                          labelText: _selectedType == ConfigType.directLink
+                              ? 'Stream URL'
+                              : 'M3U playlist URL',
+                          prefixIcon: const Icon(Icons.link),
+                        ),
+                        validator: (value) =>
+                            value == null || value.isEmpty ? 'Required' : null,
                       ),
-                      validator: (value) =>
-                          value == null || value.isEmpty ? 'Required' : null,
+                    ],
+                    const SizedBox(height: AppSpacing.xl),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _isLoading ? null : _saveConfiguration,
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                widget.configuration == null
+                                    ? 'Save & Add'
+                                    : 'Update',
+                              ),
+                      ),
                     ),
                   ],
-
-                  const SizedBox(height: AppSpacing.xl),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _isLoading ? null : _saveConfiguration,
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              widget.configuration == null
-                                  ? 'Save & Add'
-                                  : 'Update',
-                            ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -214,12 +233,13 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
       builder: (context, constraints) {
         if (constraints.maxWidth >= 520) {
           return SegmentedButton<ConfigType>(
+            showSelectedIcon: false,
             segments: [
               for (final type in _configTypes)
                 ButtonSegment(
                   value: type,
                   label: Text(_typeLabel(type)),
-                  icon: Icon(_typeIcon(type)),
+                  icon: Icon(_typeIcon(type), size: 16),
                 ),
             ],
             selected: {_selectedType},
@@ -236,10 +256,28 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
             for (final type in _configTypes)
               ChoiceChip(
                 label: Text(_typeLabel(type)),
-                avatar: Icon(_typeIcon(type), size: 18),
+                avatar: Icon(
+                  _typeIcon(type),
+                  size: 16,
+                  color: context.palette.rowForeground,
+                ),
                 selected: _selectedType == type,
                 onSelected: (_) => setState(() => _selectedType = type),
-                selectedColor: theme.colorScheme.secondaryContainer,
+                showCheckmark: false,
+                selectedColor: context.palette.sel,
+                labelStyle: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight:
+                      _selectedType == type ? FontWeight.w500 : FontWeight.w400,
+                  color: context.palette.foreground,
+                ),
+                side: BorderSide(
+                  color: _selectedType == type
+                      ? context.palette.primary.withValues(alpha: 0.45)
+                      : context.palette.border,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.row),
+                ),
               ),
           ],
         );
@@ -318,8 +356,8 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> {
         await context.read<ConfigurationViewModel>().addConfiguration(config);
       } else {
         await context.read<ConfigurationViewModel>().updateConfiguration(
-          config,
-        );
+              config,
+            );
       }
       if (mounted) Navigator.pop(context);
     } catch (e) {

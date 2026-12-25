@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../viewmodels/channel_viewmodel.dart';
 import '../../models/channel.dart';
+import '../../theme/app_theme.dart';
 import '../widgets/channel_item.dart';
+import '../widgets/alma_empty_state.dart';
 import 'player_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
@@ -48,6 +50,11 @@ class _FavoritesScreenState extends State<FavoritesScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Favorites'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child:
+              Divider(height: 1, thickness: 1, color: context.palette.border),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -63,85 +70,51 @@ class _FavoritesScreenState extends State<FavoritesScreen>
           }
 
           if (viewModel.error != null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 48,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    viewModel.error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => viewModel.loadFavorites(),
-                    child: const Text('Retry'),
-                  ),
-                ],
+            return AlmaEmptyState(
+              icon: Icons.error_outline_rounded,
+              title: viewModel.error!,
+              isError: true,
+              action: FilledButton(
+                onPressed: () => viewModel.loadFavorites(),
+                child: const Text('Retry'),
               ),
             );
           }
 
           if (viewModel.favorites.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.favorite_border,
-                    size: 64,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No favorites yet',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Mark channels as favorites to see them here',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: widget.onBrowsePlaylists,
-                    icon: const Icon(Icons.tv),
-                    label: const Text('Browse playlists'),
-                  ),
-                ],
+            return AlmaEmptyState(
+              icon: Icons.favorite_border_rounded,
+              title: 'No favorites yet',
+              message: 'Mark channels as favorites to see them here',
+              action: FilledButton.icon(
+                onPressed: widget.onBrowsePlaylists,
+                icon: const Icon(Icons.tv_rounded, size: 18),
+                label: const Text('Browse playlists'),
               ),
             );
           }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(8),
-            itemCount: viewModel.favorites.length,
-            // Add explicit item extent for better performance
-            itemExtent: 80.0,
-            // Enable caching for better scrolling performance
-            cacheExtent: 500.0,
-            itemBuilder: (context, index) {
-              final channel = viewModel.favorites[index];
-              return ChannelItem(
-                key: ValueKey(channel.id),
-                channel: channel,
-                onTap: () => _playChannel(context, channel),
-                isFavorite: true,
-                onToggleFavorite: () => _removeFavorite(context, channel),
-                showFavoriteButton: true,
-              );
-            },
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: ListView.builder(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                itemCount: viewModel.favorites.length,
+                cacheExtent: 500,
+                itemBuilder: (context, index) {
+                  final channel = viewModel.favorites[index];
+                  return ChannelItem(
+                    key: ValueKey(channel.id),
+                    channel: channel,
+                    onTap: () => _playChannel(context, channel),
+                    isFavorite: true,
+                    onToggleFavorite: () => _removeFavorite(context, channel),
+                    showFavoriteButton: true,
+                  );
+                },
+              ),
+            ),
           );
         },
       ),

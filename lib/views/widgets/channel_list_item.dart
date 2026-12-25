@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
+
 import '../../models/channel.dart';
 import '../../theme/app_theme.dart';
+import 'alma_surface.dart';
 
 class ChannelListItem extends StatelessWidget {
   final Channel channel;
@@ -24,91 +26,128 @@ class ChannelListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Material(
-        color: isSelected
-            ? Theme.of(context).colorScheme.primaryContainer
-            : Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(
-            color: isSelected
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).dividerColor,
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        elevation: 0,
-        child: ListTile(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          leading: _buildLeading(context),
-          title: Text(
-            channel.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          subtitle: channel.category != null
-              ? Text(
-                  channel.category!,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final theme = Theme.of(context);
+    final palette = context.palette;
+
+    return AlmaSurface(
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xxs,
+      ),
+      radius: AppRadius.row,
+      color: isSelected ? palette.sel : palette.card,
+      borderColor:
+          isSelected ? palette.primary.withValues(alpha: 0.42) : palette.border,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          _buildLeading(context),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  channel.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: palette.foreground,
+                    fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
                   ),
-                )
-              : null,
-          trailing: isSelected
-              ? Icon(
-                  Icons.check_circle,
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : IconButton(
-                  icon: Icon(
-                    isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: isFavorite
-                        ? Theme.of(context).colorScheme.primary
-                        : null,
-                  ),
-                  onPressed: onFavoriteToggle,
                 ),
-        ),
+                if (channel.category != null &&
+                    channel.category!.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    channel.category!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.mutedForeground,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          if (isSelected)
+            SizedBox(
+              width: AppMetrics.hitTarget,
+              height: AppMetrics.hitTarget,
+              child: Icon(
+                Icons.check_rounded,
+                size: 18,
+                color: palette.primary,
+              ),
+            )
+          else
+            IconButton(
+              icon: Icon(
+                isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                size: 18,
+                color: isFavorite ? palette.primary : palette.mutedForeground,
+              ),
+              onPressed: onFavoriteToggle,
+              tooltip:
+                  isFavorite ? 'Remove from favorites' : 'Add to favorites',
+              constraints: const BoxConstraints.tightFor(
+                width: AppMetrics.hitTarget,
+                height: AppMetrics.hitTarget,
+              ),
+              padding: EdgeInsets.zero,
+            ),
+        ],
       ),
     );
   }
 
   Widget _buildLeading(BuildContext context) {
-    if (channel.logoUrl == null || channel.logoUrl!.isEmpty) {
-      return Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+    final palette = context.palette;
+    const size = 42.0;
+    final fallback = ColoredBox(
+      color: palette.secondary,
+      child: Center(
+        child: Icon(
+          Icons.tv_rounded,
+          size: 20,
+          color: palette.mutedForeground,
         ),
-        child: const Icon(Icons.tv),
-      );
-    }
+      ),
+    );
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: CachedNetworkImage(
-        imageUrl: channel.logoUrl!,
-        width: 48,
-        height: 48,
-        fit: BoxFit.cover,
-        placeholder: (context, url) => Shimmer.fromColors(
-          baseColor: Colors.grey[300]!,
-          highlightColor: Colors.grey[100]!,
-          child: Container(color: Colors.white),
-        ),
-        errorWidget: (context, url, error) => Container(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: const Icon(Icons.broken_image),
-        ),
+      borderRadius: BorderRadius.circular(AppRadius.row),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: channel.logoUrl != null && channel.logoUrl!.isNotEmpty
+            ? CachedNetworkImage(
+                imageUrl: channel.logoUrl!,
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
+                placeholder: (context, url) => Shimmer.fromColors(
+                  baseColor: palette.secondary,
+                  highlightColor: palette.accent,
+                  child: ColoredBox(color: palette.secondary),
+                ),
+                errorWidget: (context, url, error) => fallback,
+                maxHeightDiskCache: 200,
+                maxWidthDiskCache: 200,
+                memCacheHeight: 200,
+                memCacheWidth: 200,
+              )
+            : fallback,
       ),
     );
   }

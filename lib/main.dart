@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'database/database_helper.dart';
 import 'providers/theme_provider.dart';
+import 'theme/app_theme.dart';
 import 'services/xtream_service.dart';
 import 'services/m3u_service.dart';
 import 'viewmodels/configuration_viewmodel.dart';
@@ -119,24 +120,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         body: Row(
           children: [
             SafeArea(
-              child: NavigationRail(
+              child: _AlmaSidebar(
                 selectedIndex: _currentIndex,
-                onDestinationSelected: _selectTab,
-                labelType: NavigationRailLabelType.all,
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.tv),
-                    label: Text('Playlists'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.favorite),
-                    label: Text('Favorites'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.history),
-                    label: Text('History'),
-                  ),
-                ],
+                onSelected: _selectTab,
               ),
             ),
             const VerticalDivider(width: 1),
@@ -150,14 +136,182 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.tv), label: 'Playlists'),
-          NavigationDestination(icon: Icon(Icons.favorite), label: 'Favorites'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: context.palette.sidebarBorder),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: _selectTab,
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.tv), label: 'Playlists'),
+            NavigationDestination(
+              icon: Icon(Icons.favorite),
+              label: 'Favorites',
+            ),
+            NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+          ],
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        ),
+      ),
+    );
+  }
+}
+
+class _AlmaSidebar extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  const _AlmaSidebar({required this.selectedIndex, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      width: 196,
+      color: palette.sidebar,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: palette.primary,
+                    borderRadius: BorderRadius.circular(AppRadius.row),
+                  ),
+                  child: Icon(
+                    Icons.tv_rounded,
+                    size: 18,
+                    color: palette.primaryForeground,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'IPTV',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            'LIBRARY',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          _SidebarItem(
+            icon: Icons.tv_rounded,
+            label: 'Playlists',
+            selected: selectedIndex == 0,
+            onTap: () => onSelected(0),
+          ),
+          _SidebarItem(
+            icon: Icons.favorite_border_rounded,
+            label: 'Favorites',
+            selected: selectedIndex == 1,
+            onTap: () => onSelected(1),
+          ),
+          _SidebarItem(
+            icon: Icons.history_rounded,
+            label: 'History',
+            selected: selectedIndex == 2,
+            onTap: () => onSelected(2),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SidebarItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        label: label,
+        child: Material(
+          color: selected ? palette.sidebarAccent : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.row),
+            side: BorderSide(
+              color: selected
+                  ? (palette.isLight
+                      ? palette.cardEdge.withValues(alpha: 0.7)
+                      : palette.foreground.withValues(alpha: 0.08))
+                  : Colors.transparent,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            hoverColor: palette.muted,
+            splashFactory: NoSplash.splashFactory,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppMetrics.hitTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 17,
+                      color:
+                          selected ? palette.foreground : palette.rowForeground,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight:
+                                  selected ? FontWeight.w500 : FontWeight.w400,
+                              color: selected
+                                  ? palette.foreground
+                                  : palette.rowForeground,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
+
 import '../../models/channel.dart';
 import '../../theme/app_theme.dart';
+import 'alma_surface.dart';
 
 class ChannelGridItem extends StatelessWidget {
   final Channel channel;
@@ -25,95 +27,88 @@ class ChannelGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final palette = context.palette;
+    final selectedBackground = Color.alphaBlend(
+      palette.primary.withValues(alpha: 0.06),
+      palette.card,
+    );
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: isSelected
-            ? BorderSide(color: scheme.primary, width: 2)
-            : BorderSide(color: scheme.outlineVariant),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
+    return AlmaSurface(
+      radius: AppRadius.card,
+      color: isSelected ? selectedBackground : palette.card,
+      borderColor:
+          isSelected ? palette.primary.withValues(alpha: 0.55) : palette.border,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: Stack(
+          fit: StackFit.expand,
           children: [
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 3, child: _buildLogo(context)),
                 Expanded(
-                  flex: 2,
+                  child: ColoredBox(
+                    color: palette.secondary,
+                    child: _buildLogo(context),
+                  ),
+                ),
+                Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
                           channel.name,
-                          textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                            color: palette.foreground,
+                            fontWeight:
+                                isSelected ? FontWeight.w500 : FontWeight.w400,
                           ),
                         ),
-                        if (channel.category != null)
+                        if (channel.category != null &&
+                            channel.category!.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xxs),
                           Text(
                             channel.category!,
-                            textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.mutedForeground,
                             ),
                           ),
+                        ],
                       ],
                     ),
                   ),
                 ),
               ],
             ),
-            // Favorite button: opaque chip keeps the heart readable over any logo.
             Positioned(
-              top: 4,
-              right: 4,
-              child: Material(
-                color: scheme.surfaceContainerHighest,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  icon: Icon(
-                    isFavorite ? Icons.favorite : Icons.favorite_border,
-                    size: 20,
-                    color: isFavorite
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                  onPressed: onFavoriteToggle,
-                  tooltip: isFavorite
-                      ? 'Remove from favorites'
-                      : 'Add to favorites',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 36,
-                    height: 36,
-                  ),
-                ),
-              ),
+              top: AppSpacing.xs,
+              right: AppSpacing.xs,
+              child: _buildFavoriteButton(context),
             ),
-            // Selection Overlay
             if (isSelected)
-              Container(
-                color: scheme.primary.withValues(alpha: 0.2),
-                child: Center(
-                  child: CircleAvatar(
-                    backgroundColor: scheme.primary,
-                    child: Icon(Icons.check, color: scheme.onPrimary),
+              Positioned(
+                top: AppSpacing.sm,
+                left: AppSpacing.sm,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: palette.primary,
+                    borderRadius: BorderRadius.circular(AppRadius.row),
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 14,
+                    color: palette.primaryForeground,
                   ),
                 ),
               ),
@@ -123,12 +118,52 @@ class ChannelGridItem extends StatelessWidget {
     );
   }
 
+  Widget _buildFavoriteButton(BuildContext context) {
+    final palette = context.palette;
+    return SizedBox(
+      width: AppMetrics.hitTarget,
+      height: AppMetrics.hitTarget,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onFavoriteToggle,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          hoverColor: palette.muted,
+          splashFactory: NoSplash.splashFactory,
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: palette.card.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: palette.border),
+              ),
+              child: Icon(
+                isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                size: 17,
+                color: isFavorite ? palette.primary : palette.mutedForeground,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLogo(BuildContext context) {
+    final palette = context.palette;
+    final fallback = Center(
+      child: Icon(
+        Icons.tv_rounded,
+        size: 30,
+        color: palette.mutedForeground,
+      ),
+    );
     if (channel.logoUrl == null || channel.logoUrl!.isEmpty) {
-      return Container(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: const Icon(Icons.tv, size: 40),
-      );
+      return fallback;
     }
 
     return Padding(
@@ -137,14 +172,15 @@ class ChannelGridItem extends StatelessWidget {
         imageUrl: channel.logoUrl!,
         fit: BoxFit.contain,
         placeholder: (context, url) => Shimmer.fromColors(
-          baseColor: Colors.grey[300]!,
-          highlightColor: Colors.grey[100]!,
-          child: Container(color: Colors.white),
+          baseColor: palette.secondary,
+          highlightColor: palette.accent,
+          child: ColoredBox(color: palette.secondary),
         ),
-        errorWidget: (context, url, error) => Container(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: const Icon(Icons.broken_image_outlined),
-        ),
+        errorWidget: (context, url, error) => fallback,
+        maxHeightDiskCache: 200,
+        maxWidthDiskCache: 200,
+        memCacheHeight: 200,
+        memCacheWidth: 200,
       ),
     );
   }

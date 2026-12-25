@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../services/player_service.dart';
+import '../../theme/app_theme.dart';
 
 class PlayerControls extends StatelessWidget {
   final PlayerState playerState;
@@ -29,16 +31,17 @@ class PlayerControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.7),
-            Colors.transparent,
-            Colors.black.withValues(alpha: 0.7),
+            Colors.black.withValues(alpha: 0.78),
+            Colors.black.withValues(alpha: 0.32),
+            Colors.black.withValues(alpha: 0.78),
           ],
+          stops: const [0.0, 0.48, 1.0],
         ),
       ),
       child: Column(
@@ -46,7 +49,7 @@ class PlayerControls extends StatelessWidget {
         children: [
           _buildTopControls(),
           _buildCenterControls(),
-          _buildBottomControls(),
+          _buildBottomControls(context),
         ],
       ),
     );
@@ -54,14 +57,30 @@ class PlayerControls extends StatelessWidget {
 
   Widget _buildTopControls() {
     return Padding(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           IconButton(
-            icon: Icon(isFullscreen ? Icons.fullscreen_exit : Icons.fullscreen, color: Colors.white),
+            icon: Icon(
+              isFullscreen
+                  ? Icons.fullscreen_exit_rounded
+                  : Icons.fullscreen_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
             onPressed: onToggleFullscreen,
             tooltip: isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
+            constraints: const BoxConstraints.tightFor(
+              width: AppMetrics.hitTarget,
+              height: AppMetrics.hitTarget,
+            ),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.black.withValues(alpha: 0.36),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+            ),
           ),
         ],
       ),
@@ -72,53 +91,106 @@ class PlayerControls extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
-          icon: const Icon(Icons.skip_previous, color: Colors.white, size: 40),
-          onPressed: onPrevious,
+        _buildSkipButton(
+          icon: Icons.skip_previous_rounded,
           tooltip: 'Previous',
+          onPressed: onPrevious,
         ),
-        const SizedBox(width: 24),
+        const SizedBox(width: AppSpacing.xl),
         IconButton(
-          icon: Icon(_getPlayPauseIcon(), color: Colors.white, size: 64),
+          icon: Icon(_getPlayPauseIcon(), color: Colors.white, size: 34),
           onPressed: _canPlayPause() ? onPlayPause : null,
           tooltip: _getPlayPauseTooltip(),
+          constraints: const BoxConstraints.tightFor(width: 52, height: 52),
+          padding: EdgeInsets.zero,
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.black.withValues(alpha: 0.44),
+            disabledBackgroundColor: Colors.black.withValues(alpha: 0.24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+          ),
         ),
-        const SizedBox(width: 24),
-        IconButton(
-          icon: const Icon(Icons.skip_next, color: Colors.white, size: 40),
-          onPressed: onNext,
+        const SizedBox(width: AppSpacing.xl),
+        _buildSkipButton(
+          icon: Icons.skip_next_rounded,
           tooltip: 'Next',
+          onPressed: onNext,
         ),
       ],
     );
   }
 
-  Widget _buildBottomControls() {
+  Widget _buildSkipButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) {
+    return IconButton(
+      icon: Icon(
+        icon,
+        color: onPressed == null
+            ? Colors.white.withValues(alpha: 0.38)
+            : Colors.white,
+        size: 26,
+      ),
+      onPressed: onPressed,
+      tooltip: tooltip,
+      constraints: const BoxConstraints.tightFor(
+        width: AppMetrics.hitTarget,
+        height: AppMetrics.hitTarget,
+      ),
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomControls(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (showProgressBar && progress != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: LinearProgressIndicator(
-              value: progress,
-              backgroundColor: Colors.white24,
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.base),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                backgroundColor: Colors.white.withValues(alpha: 0.24),
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
             ),
           ),
         Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
             children: [
-              Icon(_getVolumeIcon(), color: Colors.white),
+              Icon(_getVolumeIcon(), color: Colors.white, size: 18),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Slider(
-                  value: volume,
-                  min: 0.0,
-                  max: 1.0,
-                  onChanged: onVolumeChanged,
-                  activeColor: Colors.white,
-                  inactiveColor: Colors.white38,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 14,
+                    ),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                  ),
+                  child: Slider(
+                    value: volume,
+                    min: 0.0,
+                    max: 1.0,
+                    onChanged: onVolumeChanged,
+                    activeColor: Colors.white,
+                    inactiveColor: Colors.white.withValues(alpha: 0.32),
+                  ),
                 ),
               ),
             ],
@@ -131,15 +203,15 @@ class PlayerControls extends StatelessWidget {
   IconData _getPlayPauseIcon() {
     switch (playerState) {
       case PlayerState.playing:
-        return Icons.pause_circle_filled;
+        return Icons.pause_rounded;
       case PlayerState.paused:
-        return Icons.play_circle_filled;
+        return Icons.play_arrow_rounded;
       case PlayerState.retrying:
       case PlayerState.preparing:
       case PlayerState.prepared:
-        return Icons.hourglass_empty;
+        return Icons.hourglass_empty_rounded;
       default:
-        return Icons.play_circle_filled;
+        return Icons.play_arrow_rounded;
     }
   }
 
@@ -160,12 +232,13 @@ class PlayerControls extends StatelessWidget {
   }
 
   bool _canPlayPause() {
-    return playerState == PlayerState.playing || playerState == PlayerState.paused;
+    return playerState == PlayerState.playing ||
+        playerState == PlayerState.paused;
   }
 
   IconData _getVolumeIcon() {
-    if (volume == 0) return Icons.volume_off;
-    if (volume < 0.5) return Icons.volume_down;
-    return Icons.volume_up;
+    if (volume == 0) return Icons.volume_off_rounded;
+    if (volume < 0.5) return Icons.volume_down_rounded;
+    return Icons.volume_up_rounded;
   }
 }

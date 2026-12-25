@@ -6,6 +6,8 @@ import '../../models/channel.dart';
 import '../../models/history_entry.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/time_format.dart';
+import '../widgets/alma_empty_state.dart';
+import '../widgets/alma_surface.dart';
 import 'player_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -51,6 +53,11 @@ class _HistoryScreenState extends State<HistoryScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('History'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child:
+              Divider(height: 1, thickness: 1, color: context.palette.border),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -78,83 +85,48 @@ class _HistoryScreenState extends State<HistoryScreen>
           }
 
           if (viewModel.error != null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 48,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    viewModel.error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => viewModel.loadHistory(),
-                    child: const Text('Retry'),
-                  ),
-                ],
+            return AlmaEmptyState(
+              icon: Icons.error_outline_rounded,
+              title: viewModel.error!,
+              isError: true,
+              action: FilledButton(
+                onPressed: () => viewModel.loadHistory(),
+                child: const Text('Retry'),
               ),
             );
           }
 
           if (viewModel.historyEntries.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.history,
-                      size: 56,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'No history yet',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Channels you watch will appear here',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    FilledButton.icon(
-                      onPressed: widget.onBrowsePlaylists,
-                      icon: const Icon(Icons.tv),
-                      label: const Text('Browse playlists'),
-                    ),
-                  ],
-                ),
+            return AlmaEmptyState(
+              icon: Icons.history_rounded,
+              title: 'No history yet',
+              message: 'Channels you watch will appear here',
+              action: FilledButton.icon(
+                onPressed: widget.onBrowsePlaylists,
+                icon: const Icon(Icons.tv_rounded, size: 18),
+                label: const Text('Browse playlists'),
               ),
             );
           }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            itemCount: viewModel.historyEntries.length,
-            itemExtent: 88.0,
-            cacheExtent: 500.0,
-            itemBuilder: (context, index) {
-              final entry = viewModel.historyEntries[index];
-              return _HistoryChannelCard(
-                key: ValueKey(entry.channel.id),
-                entry: entry,
-                onPlay: () => _playChannel(context, entry.channel),
-              );
-            },
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: ListView.builder(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                itemCount: viewModel.historyEntries.length,
+                cacheExtent: 500,
+                itemBuilder: (context, index) {
+                  final entry = viewModel.historyEntries[index];
+                  return _HistoryChannelCard(
+                    key: ValueKey(entry.channel.id),
+                    entry: entry,
+                    onPlay: () => _playChannel(context, entry.channel),
+                  );
+                },
+              ),
+            ),
           );
         },
       ),
@@ -229,67 +201,91 @@ class _HistoryChannelCard extends StatelessWidget {
     final channel = entry.channel;
     final theme = Theme.of(context);
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-      child: ListTile(
-        leading: channel.logoUrl != null && channel.logoUrl!.isNotEmpty
-            ? CachedNetworkImage(
-                imageUrl: channel.logoUrl!,
-                width: 50,
-                height: 50,
-                fit: BoxFit.contain,
-                placeholder: (context, url) => const SizedBox(
-                  width: 50,
-                  height: 50,
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
+    return AlmaSurface(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      onTap: onPlay,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          _HistoryLogo(url: channel.logoUrl),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  channel.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
                 ),
-                errorWidget: (context, url, error) =>
-                    const Icon(Icons.tv, size: 40),
-                maxHeightDiskCache: 200,
-                maxWidthDiskCache: 200,
-                memCacheHeight: 200,
-                memCacheWidth: 200,
-              )
-            : const Icon(Icons.tv, size: 40),
-        title: Text(
-          channel.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (channel.category != null)
-              Text(
-                channel.category!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-            Text(
-              formatRelativeTime(entry.watchedAt),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+                if (channel.category != null && channel.category!.isNotEmpty)
+                  Text(
+                    channel.category!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                Text(
+                  formatRelativeTime(entry.watchedAt),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
             ),
-          ],
-        ),
-        trailing: IconButton(
-          icon: Icon(Icons.play_arrow, color: theme.colorScheme.primary),
-          onPressed: onPlay,
-          tooltip: 'Play',
-        ),
-        onTap: onPlay,
+          ),
+          IconButton(
+            icon: Icon(
+              Icons.play_arrow_rounded,
+              color: context.palette.primary,
+            ),
+            onPressed: onPlay,
+            tooltip: 'Play',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryLogo extends StatelessWidget {
+  final String? url;
+
+  const _HistoryLogo({this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final fallback = Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: palette.secondary,
+        borderRadius: BorderRadius.circular(AppRadius.row),
+        border: Border.all(color: palette.border),
+      ),
+      child: Icon(Icons.tv_rounded, size: 22, color: palette.mutedForeground),
+    );
+
+    if (url == null || url!.isEmpty) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.row),
+      child: CachedNetworkImage(
+        imageUrl: url!,
+        width: 44,
+        height: 44,
+        fit: BoxFit.contain,
+        placeholder: (context, imageUrl) => fallback,
+        errorWidget: (context, imageUrl, error) => fallback,
+        maxHeightDiskCache: 200,
+        maxWidthDiskCache: 200,
+        memCacheHeight: 200,
+        memCacheWidth: 200,
       ),
     );
   }
