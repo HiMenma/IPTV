@@ -2,8 +2,6 @@ name: CI 自动打包
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
   pull_request:
