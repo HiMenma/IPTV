@@ -43,19 +43,34 @@ go vet ./...
 ```
 
 应用元数据在 [`mygo.json`](./mygo.json)（应用名、Bundle ID、版本 2.0.0、图标、输出目录）。
+MyGo CLI 通过 `go.mod` 的 `tool github.com/egoist/mygo/cmd/mygo` 固定版本，用 `go tool mygo` 调用，不需要单独安装或 Bun。
 
-### 打包安装包（macOS）
+### 本地打包
 
 ```bash
-# 安装 MyGo 官方 CLI（与框架版本一致）
-go install github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.18
+# 查看 CLI 版本
+go tool mygo version
 
-# 编译、签名并生成 .app 与 .dmg
-mygo build
+# 构建本机平台的安装包
+go tool mygo build
+
+# 指定目标平台（逗号分隔可构建多个）
+go tool mygo build -platform darwin/arm64
 ```
 
-产物位于 `build/darwin-arm64/`：`IPTV Player.app` 与 `iptv-player-2.0.0-arm64.dmg`。
-默认使用 ad-hoc 签名，本机可直接打开；分发到其他 Mac 需在 `mygo.json` 配置 `macos.signingIdentity` 并按 MyGo 文档公证。
+产物输出到 `build/<os>-<arch>/`，例如本机 macOS：`IPTV Player.app` 与 `iptv-player-2.0.0-arm64.dmg`；Windows 为 `*-setup-*.exe`；Linux 为 `*.tar.gz`、`*.deb`、`*.rpm`。
+
+### GitHub Actions 与发布
+
+- 推送到 `main`、面向 `main` 的 PR、以及 `workflow_dispatch` 手动触发：只运行 `go build ./...`、`go vet ./...`、`go test ./...`，不打包，也不创建或更新 Release。
+- 只有推送 `v*` 标签才会打包与发布：先校验标签与 `mygo.json` 中的 `version` 一致，再按矩阵（macOS 用 `macos-latest`，Windows/Linux 用 `ubuntu-latest`）执行 `go tool mygo build`，各平台产物上传为 workflow artifact，最后由 `release` job 创建或更新对应 GitHub Release，附带产物与自动生成的 release notes。
+- 发版步骤：更新 `mygo.json` 的 `version` 并提交，创建并推送 `v<version>` 标签即可触发打包与 Release。
+
+### 签名与公证限制
+
+- 本仓库未配置 Apple Developer ID 证书（`macos.signingIdentity`）和 Apple 公证凭据。CI 构建的 macOS 应用使用 ad-hoc 临时签名且未公证，只能在构建它的 Mac 上直接运行；分发到其他 Mac 会被 Gatekeeper 拦截。如需正式分发，需配置 Developer ID 签名与公证，参见 MyGo 文档「给 macOS 应用签名和公证」。
+- Windows 产物未配置代码签名证书，首次运行时可能触发 SmartScreen 警告。
+- 仓库未配置 `updates.github` 和 `MYGO_UPDATER_PRIVATE_KEY`，因此构建不带 `-upload`，也不会生成或发布自动更新包与签名清单。
 
 ## 播放实现选择：原生 `ui.Video`
 
