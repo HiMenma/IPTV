@@ -6,7 +6,6 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/video"
 
 	"iptvplayer/internal/model"
 	"iptvplayer/internal/player"
@@ -51,22 +50,27 @@ func (a *App) schedulePoll(gen int) {
 // page is visible. It feeds the decoder's state into the watchdog and applies
 // the effects the machine returns.
 func (a *App) pollPlayback() {
-	p := a.player.Peek()
-	if p != nil {
-		if err := p.Err(); err != nil {
-			effects := a.machine.OnError(err.Error())
+	h := a.player.Peek()
+	if h != nil {
+		st := h.Status()
+		if st.Err != "" {
+			effects := a.machine.OnError(st.Err)
 			a.applyEffects(effects)
 		} else {
 			// Ready means the first picture arrived; only then does the
 			// connection timer stop and the stall watchdog arm.
-			if p.Ready() && p.Playing() {
+			if st.Ready && st.Playing {
 				a.machine.OnPlaying()
 			}
-			a.machine.SetBuffering(p.Buffering())
+			a.machine.SetBuffering(st.Buffering)
 			effects := a.machine.Tick()
 			a.applyEffects(effects)
 		}
+		a.pPlaying.Set(st.Playing)
+		a.pBuffering.Set(st.Buffering)
 	} else {
+		a.pPlaying.Set(false)
+		a.pBuffering.Set(false)
 		effects := a.machine.Tick()
 		a.applyEffects(effects)
 	}
@@ -97,24 +101,26 @@ func (a *App) openVideo(url string) {
 	if a.relay != nil {
 		openURL = a.relay.Wrap(url)
 	}
-	p, err := video.OpenURL(openURL)
+	h, err := openVideoHandle(a, openURL)
 	if err != nil {
 		a.player.Set(nil)
 		effects := a.machine.OnError(err.Error())
 		a.applyEffects(effects)
 		return
 	}
-	p.SetVolume(1)
-	p.Play()
-	a.player.Set(p)
+	a.player.Set(h)
+	a.pPlaying.Set(true)
+	a.pBuffering.Set(false)
 }
 
 func (a *App) closeVideo() {
-	p := a.player.Peek()
-	if p != nil {
-		p.Close()
+	h := a.player.Peek()
+	if h != nil {
+		h.Close()
 		a.player.Set(nil)
 	}
+	a.pPlaying.Set(false)
+	a.pBuffering.Set(false)
 }
 
 func (a *App) syncPlayerState() {
@@ -252,11 +258,11 @@ func (a *App) playerView() {
 
 		ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Background(s.Hex(playerBG))).Children(func() {
 			ui.ZStack().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				ui.DynamicOnFunc(func() *ui.VideoPlayer { return a.player.Get() }, func(p *ui.VideoPlayer) {
-					if p == nil {
+				ui.DynamicOnFunc(func() videoHandle { return a.player.Get() }, func(h videoHandle) {
+					if h == nil {
 						return
 					}
-					ui.Video(p).Fit(ui.Contain).Style(s.Width(s.Fill), s.Height(s.Fill))
+					h.View().Style(s.Width(s.Fill), s.Height(s.Fill))
 				}, nil)
 
 				ui.Show(func() bool { return a.pState.Get() == int(player.StatePreparing) }, func() {
@@ -341,8 +347,7 @@ func (a *App) playerView() {
 					if a.pState.Get() != int(player.StatePlaying) {
 						return false
 					}
-					p := a.player.Get()
-					return p != nil && p.Buffering()
+					return a.pBuffering.Get()
 				}, func() {
 					ui.Column().Style(
 						s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGBA(0, 0, 0, 0.25)),
@@ -364,20 +369,21 @@ func (a *App) playerView() {
 					s.Background(s.Hex(playerBG)), s.TextColor(s.Hex(playerFG)),
 				).Children(func() {
 					ui.Button(func() string {
-						p := a.player.Get()
-						if p != nil && p.IsPlaying() {
+						if a.pPlaying.Get() {
 							return "Pause"
 						}
 						return "Play"
 					}).Style(darkButton).OnClick(func() {
-						p := a.player.Get()
-						if p == nil {
+						h := a.player.Get()
+						if h == nil {
 							return
 						}
-						if p.IsPlaying() {
-							p.Pause()
+						if a.pPlaying.Peek() {
+							h.Pause()
+							a.pPlaying.Set(false)
 						} else {
-							p.Play()
+							h.Play()
+							a.pPlaying.Set(true)
 						}
 					})
 					ui.Spacer().Style(s.Grow(1))

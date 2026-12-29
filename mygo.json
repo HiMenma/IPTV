@@ -1,9 +1,19 @@
 {
   "name": "IPTV Player",
   "identifier": "com.iptv.iptvPlayer",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "icon": "icon/tv.png",
   "out": "build",
-  "ios": { "minimumSystemVersion": "17.0" },
-  "android": { "minSdk": 26 }
+  "ios": {
+    "minimumSystemVersion": "17.0",
+    "distribution": "unsigned",
+    "infoPlist": {
+      "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+    }
+  },
+  "android": {
+    "minSdk": 26,
+    "cleartextLocalhost": true,
+    "gradle": { "networkTimeout": 120000 }
+  }
 }

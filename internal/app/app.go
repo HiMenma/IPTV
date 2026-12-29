@@ -109,10 +109,12 @@ type App struct {
 
 	// Playback.
 	page            *ui.Signal[string]
-	player          *ui.Signal[*ui.VideoPlayer]
+	player          *ui.Signal[videoHandle]
 	nowPlaying      *ui.Signal[model.Channel]
 	pState          *ui.Signal[int]
 	pMsg            *ui.Signal[string]
+	pPlaying        *ui.Signal[bool]
+	pBuffering      *ui.Signal[bool]
 	machine         *player.Machine
 	wakeRelease     func()
 	historyRecorded bool
@@ -167,7 +169,9 @@ func newApp() *App {
 		deleteOpen:       ui.NewSignal(false),
 		deleteMessage:    ui.NewSignal(""),
 		page:             ui.NewSignal(pageHome),
-		player:           ui.NewSignal[*ui.VideoPlayer](nil),
+		player:           ui.NewSignal[videoHandle](nil),
+		pPlaying:         ui.NewSignal(false),
+		pBuffering:       ui.NewSignal(false),
 		nowPlaying:       ui.NewSignal(model.Channel{}),
 		pState:           ui.NewSignal(int(player.StateIdle)),
 		pMsg:             ui.NewSignal(""),
@@ -288,10 +292,7 @@ func (a *App) boot() {
 
 func (a *App) shutdown() {
 	a.releaseWakeLock()
-	if p := a.player.Peek(); p != nil {
-		p.Close()
-		a.player.Set(nil)
-	}
+	a.closeVideo()
 	if a.relay != nil {
 		_ = a.relay.Close()
 		a.relay = nil

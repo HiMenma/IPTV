@@ -43,32 +43,79 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest, platform: "darwin/arm64,darwin/amd64" }
-          - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
-          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+          - name: macOS
+            os: macos-latest
+            platform: "darwin/arm64,darwin/amd64"
+            paths: |
+              build/*/*.dmg
+          - name: Windows
+            os: ubuntu-latest
+            platform: "windows/amd64,windows/arm64"
+            paths: |
+              build/*/*-setup-*.exe
+          - name: Linux
+            os: ubuntu-latest
+            platform: "linux/amd64,linux/arm64"
+            paths: |
+              build/*/*.deb
+              build/*/*.rpm
+              build/*/*.tar.gz
+          - name: Android
+            os: ubuntu-latest
+            platform: "android"
+            paths: |
+              build/android/*.apk
+              build/android/*.aab
+          - name: iOS
+            os: macos-latest
+            platform: "ios"
+            paths: |
+              build/ios-arm64/*.ipa
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
+      - name: Set up JDK 17 (Android)
+        if: matrix.name == 'Android'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Check tag matches mygo.json version
         run: test "$GITHUB_REF_NAME" = "v$(jq -r .version mygo.json)"
       - name: Install NSIS (Windows installer)
         if: matrix.name == 'Windows'
         run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Configure Android release signing
+        if: matrix.name == 'Android'
+        env:
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_FILE:-}" ]; then
+            printf '%s' "$KEYSTORE_FILE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            # release.keystore 是 PKCS12 格式，key 与 store 使用同一个密码。
+            jq --arg ks "$RUNNER_TEMP/release.keystore" --arg alias "$KEY_ALIAS" \
+              '.android.keystore = $ks | .android.keyAlias = $alias' mygo.json > mygo.json.tmp
+            mv mygo.json.tmp mygo.json
+            echo "Android release keystore configured."
+          else
+            echo "::warning::KEYSTORE_FILE secret is not set; building Android with the debug key (not for Google Play)."
+          fi
       - name: Build packages
+        env:
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          MYGO_ANDROID_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: go tool mygo build -platform "${{ matrix.platform }}"
       - name: Upload packages
         uses: actions/upload-artifact@v7
         with:
           name: iptv-player-${{ matrix.name }}
-          path: |
-            build/*/*.dmg
-            build/*/*-setup-*.exe
-            build/*/*.deb
-            build/*/*.rpm
-            build/*/*.tar.gz
+          path: ${{ matrix.paths }}
           if-no-files-found: error
           retention-days: 30
 

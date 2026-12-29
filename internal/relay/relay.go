@@ -228,6 +228,12 @@ func (s *Server) UserAgent() string {
 
 // Wrap returns the relay URL for raw. Only http and https URLs are wrapped;
 // anything else (or an already wrapped URL) is returned unchanged.
+//
+// The upstream file name is appended after the encoded target so the URL
+// still ends in extensions such as .m3u8. Android's NuPlayer (and some HTTP
+// stack heuristics) pick HTTPLiveSource over GenericSource by the URL string
+// rather than Content-Type, and would otherwise treat an opaque base64 URL
+// as progressive download instead of HLS. handle() ignores this suffix.
 func (s *Server) Wrap(raw string) string {
 	if s == nil || raw == "" {
 		return raw
@@ -240,7 +246,34 @@ func (s *Server) Wrap(raw string) string {
 		return raw
 	}
 	u.Fragment = ""
-	return s.baseURL + base64.RawURLEncoding.EncodeToString([]byte(u.String()))
+	return s.baseURL + base64.RawURLEncoding.EncodeToString([]byte(u.String())) + nameHint(u.Path)
+}
+
+// nameHint returns a "/<file>" suffix from an upstream URL path containing
+// only safe URL characters, or "" when the path has no usable file name.
+func nameHint(path string) string {
+	base := path
+	if i := strings.LastIndexByte(base, '/'); i >= 0 {
+		base = base[i+1:]
+	}
+	var b strings.Builder
+	for _, r := range base {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9',
+			r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	h := strings.Trim(b.String(), ".")
+	if len(h) > 80 {
+		h = h[len(h)-80:]
+	}
+	if h == "" {
+		return ""
+	}
+	return "/" + h
 }
 
 func (s *Server) applyHeaders(req *http.Request) {
@@ -262,8 +295,13 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	enc := strings.TrimPrefix(r.URL.Path, s.pathPrefix)
-	if enc == "" || strings.Contains(enc, "/") {
+	rest := strings.TrimPrefix(r.URL.Path, s.pathPrefix)
+	// Ignore the optional file-name hint segment appended by Wrap.
+	enc := rest
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		enc = rest[:i]
+	}
+	if enc == "" {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}

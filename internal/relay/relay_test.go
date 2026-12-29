@@ -408,6 +408,9 @@ func TestWrapLeavesUnsupportedURLsAlone(t *testing.T) {
 		}
 	}
 	wrapped := srv.Wrap("http://example.com/a.m3u8")
+	if !strings.HasSuffix(wrapped, "/a.m3u8") {
+		t.Fatalf("wrapped HLS URL lost .m3u8 hint: %q", wrapped)
+	}
 	if again := srv.Wrap(wrapped); again != wrapped {
 		t.Fatalf("already wrapped URL changed: %q -> %q", wrapped, again)
 	}
@@ -475,4 +478,42 @@ func uriAttrValues(manifest string) []string {
 		}
 	}
 	return out
+}
+
+func TestWrapNameHintPreservesExtensionAndIgnoresSuffix(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/dir/master.m3u8" {
+			w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+			_, _ = w.Write([]byte("#EXTM3U\nseg1.ts\n"))
+			return
+		}
+		_, _ = w.Write([]byte("SEG"))
+	}))
+	defer upstream.Close()
+	srv, err := New("UA")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer srv.Close()
+
+	m := srv.Wrap(upstream.URL + "/dir/master.m3u8?token=a/b")
+	if !strings.HasSuffix(m, "/master.m3u8") {
+		t.Fatalf("Wrap hint = %q, want .m3u8 suffix", m)
+	}
+	body := fetch(t, localClient(), m)
+	if !strings.Contains(body, srv.BaseURL()) || !strings.Contains(body, "/seg1.ts") {
+		t.Fatalf("manifest not rewritten with .ts hint: %q", body)
+	}
+	if got := fetch(t, localClient(), srv.Wrap(upstream.URL+"/seg.ts?x=1")); got != "SEG" {
+		t.Fatalf("segment body = %q", got)
+	}
+	if got := nameHint("/a/b/c.m3u8"); got != "/c.m3u8" {
+		t.Fatalf("nameHint = %q", got)
+	}
+	if got := nameHint("/"); got != "" {
+		t.Fatalf("nameHint root = %q", got)
+	}
+	if got := nameHint("/a b%2F.m3u8"); strings.ContainsAny(got, " /") && strings.Count(got, "/") != 1 {
+		t.Fatalf("nameHint unsafe chars = %q", got)
+	}
 }
