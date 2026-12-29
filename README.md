@@ -42,8 +42,20 @@ go test ./...
 go vet ./...
 ```
 
-应用元数据在 [`mygo.json`](./mygo.json)（应用名、Bundle ID、版本、图标、输出目录）。
-需要打包安装包时可使用 MyGo 官方 CLI（见 <https://mygo.run/zh/docs/getting-started>）。
+应用元数据在 [`mygo.json`](./mygo.json)（应用名、Bundle ID、版本 2.0.0、图标、输出目录）。
+
+### 打包安装包（macOS）
+
+```bash
+# 安装 MyGo 官方 CLI（与框架版本一致）
+go install github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.18
+
+# 编译、签名并生成 .app 与 .dmg
+mygo build
+```
+
+产物位于 `build/darwin-arm64/`：`IPTV Player.app` 与 `iptv-player-2.0.0-arm64.dmg`。
+默认使用 ad-hoc 签名，本机可直接打开；分发到其他 Mac 需在 `mygo.json` 配置 `macos.signingIdentity` 并按 MyGo 文档公证。
 
 ## 播放实现选择：原生 `ui.Video`
 
@@ -88,6 +100,20 @@ MyGo `video.OpenURL` 不接受自定义 HTTP 请求头，因此播放地址会�
 - 加载失败时保留旧频道列表，并在顶部显示可重试的错误条。
 - 多选导出优先弹出系统保存对话框；取消保存时退回"复制到剪贴板"。
 - 播放 `User-Agent` / `Referer` / `Cookie` 可在侧栏 `Playback headers` 中修改并持久化（`User-Agent` 默认值与旧版一致：`VLC/3.0.12 LibVLC/3.0.12`）。
+
+## 测试源
+
+以下公开测试源均已验证可访问，可在 **My Playlists → `+` → Type** 中添加：
+
+| 名称 | 类型 | 地址 | 说明 |
+|---|---|---|---|
+| CN 频道 | URL | `https://iptv-org.github.io/iptv/countries/cn.m3u` | 约 34 KB，加载快，适合验证浏览/搜索/收藏/播放 |
+| 全球频道 | URL | `https://iptv-org.github.io/iptv/index.m3u` | 约 2.5 MB，大量分组与 Logo，验证虚列表与分类胶囊 |
+| News | URL | `https://iptv-org.github.io/iptv/categories/news.m3u` | 约 250 KB |
+| Test Stream | Direct | `https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8` | HLS 直连测试流 |
+| 无效地址 | Direct | `http://127.0.0.1:9/dead.m3u8` | 验证看门狗重试与 `Playback Error` 界面 |
+
+部分公开电视台流可能因地区限制或防盗链无法播放，换一个频道即可。
 
 ## 文档
 
