@@ -91,9 +91,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
+          # upload-artifact 会保留平台子目录结构，这里收集所有文件后以文件名上传。
+          mapfile -t files < <(find artifacts -type f | sort)
+          printf 'Release assets:\n%s\n' "${files[@]}"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$tag" artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$tag" artifacts/* --repo "$GITHUB_REPOSITORY" \
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
               --verify-tag --title "$tag" --generate-notes
           fi
