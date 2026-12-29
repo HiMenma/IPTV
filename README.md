@@ -1,30 +1,96 @@
 # IPTV Player
 
-A Flutter-based IPTV player focused on stability, UI customization, and reliable playback.
+基于 [MyGo](https://mygo.run/zh)（v1.0.0-beta.18）原生 UI 的桌面 IPTV 播放器，使用 Go 重写。
+旧的 Flutter/Dart 实现完整归档在 [`legacy/flutter/`](./legacy/flutter/)，仅作参考，不参与当前构建。
 
-## Features
+## 功能
 
-- Multi-source support: M3U network URLs, local M3U files, and Xtream Codes API
-- Playback watchdog with automatic reconnection on stalls
-- Platform-optimized rendering for macOS and Android
-- SQLite schema auto-migration to prevent crashes after updates
-- Manual Light/Dark/System theme toggle
+- 多源播放列表：M3U 网络 URL、本地 M3U 文件、Xtream Codes API，以及单条直播地址（Direct Link）
+- 频道浏览：分组筛选、大小写不敏感搜索、收藏过滤、列表/网格视图切换
+- 收藏与浏览历史（SQLite 持久化），历史支持一键清空
+- 多选频道并导出为 M3U（保存到文件，同时复制到剪贴板）
+- 播放看门狗：首次连接 15 秒超时；播放中连续缓冲 15 秒自动重连（最多 3 次，每次间隔 3 秒）；错误界面提供 `Retry Playback` 与 `Back to List`
+- 自定义播放请求头：`User-Agent`（默认 `VLC/3.0.12 LibVLC/3.0.12`）、`Referer`、`Cookie`，可在侧栏 `Playback headers` 中修改并持久化；通过本机回环中继附带在全部播放请求上（含 HLS 子清单、分片、密钥与初始化段）
+- SQLite schema 启动自愈/迁移：补列、重命名旧列，并把历史遗留的 `browse_history` 行迁移到 `history`
+- 大批量频道（5 万+）在后台 goroutine 解析并写入缓存，不阻塞 UI 线程，列表虚拟化渲染
+- 主题：跟随系统 / 浅色 / 深色 / Soft dark，偏好存入 SQLite `settings` 表；UI 复刻旧版 Alma 视觉风格（配色、圆角、字号、卡片与侧栏），底层使用 MyGo 原生控件
+- 播放期间通过 `mygo.Power.KeepAwake` 阻止熄屏，离开播放页、进入致命错误或退出应用时释放
+- 配置管理：新增、编辑、删除（带确认）、上移/下移排序、刷新、清除缓存
 
-## Technical Stack
+## 技术栈
 
-- Framework: Flutter (Dart)
-- Video: VideoPlayer + Chewie
-- Storage: SQLite (sqflite)
-- State: Provider (MVVM)
+- 语言：Go（`go.mod` 声明 1.27.3）
+- 桌面框架：MyGo v1.0.0-beta.18（原生 UI：`ui.NewSignal` / `ui.For` / `ui.List` / `ui.GridView` / `ui.Video` 等）
+- 视频播放：MyGo `ui.Video` + `ui/video.OpenURL`
+- 播放请求头：本机回环中继（`internal/relay`），为播放请求附加自定义 `User-Agent`、`Referer`、`Cookie` 与固定 `Accept: */*`
+- 存储：MyGo 内置 SQLite 插件（`plugins/sqlite`）
+- 网络：标准库 `net/http` + 公共重试策略（最多 3 次重试，间隔 2 秒）
 
-## Documentation
+## 运行与构建
 
-- [Architecture](./ARCHITECTURE.md)
-- [Dev Notes](./DEV_NOTES.md)
-- [Build Guide](./BUILD_GUIDE.md)
+```bash
+# 运行桌面应用
+go run .
 
-## Getting Started
+# 编译二进制
+go build -o iptvplayer .
 
-1. Install Flutter SDK (>=3.4.0)
-2. `flutter pub get`
-3. `./build_all.sh --all`
+# 运行全部单元测试
+go test ./...
+
+# 静态检查
+go vet ./...
+```
+
+应用元数据在 [`mygo.json`](./mygo.json)（应用名、Bundle ID、版本、图标、输出目录）。
+需要打包安装包时可使用 MyGo 官方 CLI（见 <https://mygo.run/zh/docs/getting-started>）。
+
+## 播放实现选择：原生 `ui.Video`
+
+本项目直接使用 MyGo 原生 `ui.Video`，没有采用 Web 前端 + HLS.js 的原因：
+
+- MyGo 的 `video.OpenURL` 使用系统媒体框架（macOS AVFoundation、Windows Media Foundation），原生支持 HLS（`.m3u8`）；
+- 不受浏览器 CORS 限制，Xtream Codes 与多数 M3U 源可直接播放；
+- 播放画面与 `ZStack` 覆盖层（连接中、重连中、致命错误、缓冲指示）可以原生组合，无需 WebView 与 JS 桥接。
+
+### 自定义播放请求头（User-Agent / Referer / Cookie）的实现
+
+MyGo `video.OpenURL` 不接受自定义 HTTP 请求头，因此播放地址会先交给 `internal/relay`：
+
+- 中继只监听 `127.0.0.1` 的临时端口（带随机路径令牌），`ui.Video` 打开的是中继 URL；
+- 中继向上游发起请求时附加配置的 `User-Agent`（默认 `VLC/3.0.12 LibVLC/3.0.12`）与 `Accept: */*`；`Referer`、`Cookie` 为可选，留空则不发送对应请求头；同时透传 `Range` / `If-Range` 与 302 重定向后的请求头；
+- 普通媒体流、HLS 分片、密钥与初始化段直接透传（流式复制并刷新）；
+- HLS 清单会被重写：相对路径、根路径和绝对 URL 都会解析并改写为经中继的 URL，覆盖变体清单行、分片行以及 `#EXT-X-KEY` / `#EXT-X-MAP` / `#EXT-X-MEDIA` 等标签的 `URI="..."` 属性；
+- 清单重定向后，相对地址以最终响应 URL 为基准解析；`data:` 与 `skd:` URI 不改写；
+- 设置保存在 SQLite `settings` 表的 `user_agent`、`referer`、`cookie` 键，修改后对后续播放立即生效；侧栏 `Playback headers` 弹窗可编辑三项并重置为默认值；
+- 校验规则：`User-Agent` 必填、最多 512 字符；`Referer` 可选、必须是 `http://` 或 `https://` URL、最多 2048 字符；`Cookie` 可选、最多 8192 字符；三项均禁止换行与控制字符。
+
+相应的取舍（相对旧 Flutter 版本）：
+
+- 仅支持自定义 `User-Agent`、`Referer`、`Cookie`（附带固定 `Accept: */*`）；不支持其它任意请求头（如 `Origin`、`Authorization`）；自定义请求头只作用于播放流量，M3U / Xtream 元数据拉取仍使用 Go 默认请求头；
+- 播放流量会经过本机中继多一跳（回环网络开销，通常可忽略），上游若校验客户端 IP/连接特征，表现为来自本机而非播放器进程；
+- HLS 在 macOS / Windows 上由系统解码；Linux 依赖 GStreamer 1.x 及基础插件；
+- 纯音频流、原始 `.ts` 非 HLS 地址的可靠性取决于系统媒体框架，未做额外兼容；
+- 无自定义倍速/清晰度切换、无画中画与字幕轨道选择（旧版也未提供）。
+
+## 数据与迁移
+
+- 数据库位于 MyGo 用户数据目录下的 `iptv_player.db`（`mygo.App.Path(mygo.PathUserData)`）。
+- 启动时由 `internal/store` 自动建表并执行 schema 自愈：为 `configurations` 补齐新增列；把旧版 `favorites.created_at` 重命名为 `added_at`；兼容旧版 `history` 列的差异；若检测到幽灵表 `browse_history`，会把其中的频道与观看时间复制到 `history`（`INSERT OR IGNORE`），但不删除旧表。
+- 表结构与旧 Flutter 版本兼容；如需沿用旧数据，把旧版的 `iptv_player.db` 复制到上述用户数据目录即可。应用不会自动扫描旧版在系统"文档"目录下的数据库文件。
+
+## 与旧版的已知差异
+
+- 主题保留旧版四档：跟随系统（默认 Soft dark）/ 浅色 / 深色 / Soft dark，并写入 SQLite 持久化（旧版存在 SharedPreferences，且默认 Soft dark）。
+- 播放成功后会把 `lastRefreshed`、套餐到期时间与账户状态写回配置（旧版从未写入，卡片总是显示 "Not loaded yet"）。
+- 收藏切换后立即刷新收藏列表与星标状态（修复旧版需手动刷新的问题）。
+- 连接超时、重试耗尽（致命错误）、离开播放页和退出应用时都会释放防熄屏锁。
+- 加载失败时保留旧频道列表，并在顶部显示可重试的错误条。
+- 多选导出优先弹出系统保存对话框；取消保存时退回"复制到剪贴板"。
+- 播放 `User-Agent` / `Referer` / `Cookie` 可在侧栏 `Playback headers` 中修改并持久化（`User-Agent` 默认值与旧版一致：`VLC/3.0.12 LibVLC/3.0.12`）。
+
+## 文档
+
+- [架构说明](./ARCHITECTURE.md)
+- [开发笔记与历史故障记录](./DEV_NOTES.md)
+- 旧版 Flutter 代码：[`legacy/flutter/`](./legacy/flutter/)

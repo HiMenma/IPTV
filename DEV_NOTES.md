@@ -2,6 +2,10 @@
 
 本文档记录项目在性能优化、播放稳定性修复及多平台构建过程中的关键技术决策与问题修复记录。
 
+> **2026-12 迁移注记**：项目已用 Go + MyGo 重写，入口与源码位于仓库根目录（见 `README.md`、`ARCHITECTURE.md`）。
+> 下文记录的是旧 Flutter 版本的排查过程，对应代码已归档到 `legacy/flutter/`。
+> 其中第 3 节的 schema 问题在 Go 版 `internal/store` 中继续处理：启动时自动补列、重命名旧列，并把 `browse_history` 中的数据复制到 `history`。
+
 ---
 
 ## 1. 核心性能优化 (Performance)

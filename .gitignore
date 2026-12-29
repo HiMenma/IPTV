@@ -229,3 +229,8 @@ key.properties
 
 # Agent workspace data
 .workbuddy/
+
+# MyGo / Go build artifacts
+/.mygo/
+/mygo_windows_*.syso
+/iptvplayer

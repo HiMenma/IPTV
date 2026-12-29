@@ -1,0 +1,9 @@
+{
+  "name": "IPTV Player",
+  "identifier": "com.iptv.iptvPlayer",
+  "version": "1.0.0",
+  "icon": "icon/tv.png",
+  "out": "build",
+  "ios": { "minimumSystemVersion": "17.0" },
+  "android": { "minSdk": 26 }
+}
